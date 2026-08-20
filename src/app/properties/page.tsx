@@ -54,6 +54,7 @@ interface Property {
     propertyId: string;
     name: string;
     type: 'villa' | 'apartment' | 'shop' | 'office' | 'land';
+    listingType: 'rent' | 'sale';
     status: 'available' | 'rented' | 'sold';
     price: number;
     rentalPrice?: number;
@@ -121,6 +122,8 @@ export default function PropertiesPage() {
     const [formData, setFormData] = useState({
         name: '',
         type: 'villa',
+        listingType: 'rent',
+        status: 'available',
         price: '',
         rentalPrice: '',
         area: '',
@@ -176,6 +179,7 @@ export default function PropertiesPage() {
                         propertyId: 'PRP-' + p.id.substring(0, 4).toUpperCase(),
                         name: p.title,
                         type: p.type || 'apartment',
+                        listingType: p.listingType || 'rent',
                         status: p.status || 'available',
                         price: p.price || 0,
                         rentalPrice: activeRental?.monthlyRent || p.price || undefined,
@@ -263,6 +267,7 @@ export default function PropertiesPage() {
         const variants: Record<string, { className: string; label: string }> = {
             available: { className: 'bg-green-500 text-white', label: 'Available' },
             rented: { className: 'bg-blue-500 text-white', label: 'Rented' },
+            sold: { className: 'bg-red-500 text-white', label: 'Sold' },
         };
         const config = variants[status] || variants.available;
         return <Badge className={config.className}>{config.label}</Badge>;
@@ -361,7 +366,8 @@ export default function PropertiesPage() {
                 body: JSON.stringify({
                     title: formData.name,
                     type: formData.type,
-                    status: 'available',
+                    listingType: formData.listingType,
+                    status: formData.status,
                     price: formData.price,
                     area: formData.area,
                     bedrooms: formData.bedrooms ? parseInt(formData.bedrooms) : null,
@@ -399,6 +405,8 @@ export default function PropertiesPage() {
         setFormData({
             name: property.name,
             type: property.type,
+            listingType: property.listingType,
+            status: property.status,
             price: String(property.price),
             rentalPrice: property.rentalPrice ? String(property.rentalPrice) : '',
             area: String(property.area),
@@ -440,6 +448,8 @@ export default function PropertiesPage() {
                     id: editingProperty.id,
                     title: formData.name,
                     type: formData.type,
+                    listingType: formData.listingType,
+                    status: formData.status,
                     price: formData.price,
                     area: formData.area,
                     bedrooms: formData.bedrooms || null,
@@ -488,6 +498,8 @@ export default function PropertiesPage() {
         setFormData({
             name: '',
             type: 'villa',
+            listingType: 'rent',
+            status: 'available',
             price: '',
             rentalPrice: '',
             area: '',
@@ -690,7 +702,10 @@ export default function PropertiesPage() {
                         <p className="text-xs text-muted-foreground">{t.properties.rented}</p>
                         <p className="text-2xl font-bold text-blue-600">{properties.filter(p => p.status === 'rented').length}</p>
                     </Card>
-                    {/* Sold stat removed — Properties module is for rentals only */}
+                    <Card className="p-4 shadow-sm border-0">
+                        <p className="text-xs text-muted-foreground">Sold</p>
+                        <p className="text-2xl font-bold text-red-600">{properties.filter(p => p.status === 'sold').length}</p>
+                    </Card>
                 </div>
 
                 {/* Properties Grid - Updated with Photos */}
@@ -742,12 +757,15 @@ export default function PropertiesPage() {
                                     {/* Header */}
                                     <div className="flex items-start justify-between mb-2">
                                         <div>
-                                            <div className="flex items-center gap-2 mb-1">
+                                            <div className="flex flex-wrap items-center gap-2 mb-1">
                                                 <Badge variant="outline" className="text-[9px] h-4 border-[#cea26e]/30 text-[#cea26e]">
                                                     {property.propertyId}
                                                 </Badge>
                                                 <Badge variant="secondary" className="text-[9px] h-4 capitalize">
                                                     {property.type}
+                                                </Badge>
+                                                <Badge variant="outline" className="text-[9px] h-4 text-muted-foreground border-border">
+                                                    For {property.listingType === 'sale' ? 'Sale' : 'Rent'}
                                                 </Badge>
                                             </div>
                                             <h3 className="text-base font-semibold">{property.name}</h3>
@@ -1078,6 +1096,32 @@ export default function PropertiesPage() {
                                     <option value="shop">Shop</option>
                                     <option value="office">Office</option>
                                     <option value="land">Land</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <label className="text-sm font-medium mb-1.5 block">Listing Type</label>
+                                <select
+                                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm h-10"
+                                    value={formData.listingType}
+                                    onChange={(e) => setFormData({ ...formData, listingType: e.target.value as 'rent' | 'sale' })}
+                                >
+                                    <option value="rent">For Rent</option>
+                                    <option value="sale">For Sale</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="text-sm font-medium mb-1.5 block">Status</label>
+                                <select
+                                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm h-10"
+                                    value={formData.status}
+                                    onChange={(e) => setFormData({ ...formData, status: e.target.value as 'available' | 'rented' | 'sold' })}
+                                >
+                                    <option value="available">Available</option>
+                                    <option value="rented">Rented</option>
+                                    <option value="sold">Sold</option>
                                 </select>
                             </div>
                         </div>

@@ -67,6 +67,7 @@ interface Customer {
     propertiesRented: number;
     currentRentals: number;
     totalPayments: number;
+    roles: string[];
     receipts: CustomerActivity[];
 }
 
@@ -124,6 +125,7 @@ export default function CustomersPage() {
                     propertiesRented: c._count?.rentals || 0,
                     currentRentals: c.currentRentals || 0,
                     totalPayments: c.totalPayments || 0,
+                    roles: c.roles || [],
                     receipts: [], // Could be populated from transactions
                 }));
                 setCustomers(transformedCustomers);
@@ -439,6 +441,24 @@ export default function CustomersPage() {
                                         <CreditCard className="h-3 w-3" />
                                         {customer.idNumber}
                                     </p>
+                                    <div className="flex flex-wrap gap-1 mt-2">
+                                        {customer.roles?.map((role, idx) => (
+                                            <Badge key={idx} variant="outline" className={
+                                                role === 'Buyer' ? 'border-blue-500 text-blue-600 bg-blue-50 dark:bg-blue-900/20' :
+                                                role === 'Seller' ? 'border-amber-500 text-amber-600 bg-amber-50 dark:bg-amber-900/20' :
+                                                role === 'Landlord' ? 'border-purple-500 text-purple-600 bg-purple-50 dark:bg-purple-900/20' :
+                                                role === 'Paid Tenant' ? 'border-green-500 text-green-600 bg-green-50 dark:bg-green-900/20' :
+                                                'border-gray-500 text-gray-600 bg-gray-50 dark:bg-gray-900/20'
+                                            }>
+                                                {role}
+                                            </Badge>
+                                        ))}
+                                        {(!customer.roles || customer.roles.length === 0) && (
+                                            <Badge variant="outline" className="text-muted-foreground border-dashed">
+                                                Prospect
+                                            </Badge>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
 
@@ -736,6 +756,20 @@ export default function CustomersPage() {
                                         <Badge className="bg-white/20 text-white mb-1">{selectedCustomer.customerId}</Badge>
                                         <h2 className="text-xl font-bold">{selectedCustomer.name}</h2>
                                         <p className="text-sm text-white/80">Customer since {formatDate(selectedCustomer.createdAt)}</p>
+                                        
+                                        <div className="flex flex-wrap gap-1 mt-2">
+                                            {selectedCustomer.roles?.map((role, idx) => (
+                                                <Badge key={idx} variant="outline" className={
+                                                    role === 'Buyer' ? 'border-white text-white bg-blue-900/30' :
+                                                    role === 'Seller' ? 'border-white text-white bg-amber-900/30' :
+                                                    role === 'Landlord' ? 'border-white text-white bg-purple-900/30' :
+                                                    role === 'Paid Tenant' ? 'border-white text-white bg-green-900/30' :
+                                                    'border-white text-white bg-gray-900/30'
+                                                }>
+                                                    {role}
+                                                </Badge>
+                                            ))}
+                                        </div>
                                     </div>
                                 </div>
                             </div>

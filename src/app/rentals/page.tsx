@@ -17,6 +17,7 @@ import {
     Key,
     Home,
     User,
+    Building2,
     Calendar,
     DollarSign,
     AlertTriangle,
@@ -95,8 +96,27 @@ export default function RentalsPage() {
         leaseEnd: '',
         dueDay: '1',
         notes: '',
+        isPaid: false, // For new rentals
     });
     const [formErrors, setFormErrors] = useState<Record<string, boolean>>({});
+
+    // Building form state
+    const [isBuildingOpen, setIsBuildingOpen] = useState(false);
+    const [buildingData, setBuildingData] = useState({
+        name: '',
+        location: '',
+        buildingNumber: '',
+        laneNumber: '',
+        block: '',
+        complexNumber: '',
+        streetNumber: '',
+        usage: '',
+        floors: '',
+        totalUnits: '',
+        apartmentNumbers: '', // comma separated string
+    });
+    const [buildingErrors, setBuildingErrors] = useState<Record<string, boolean>>({});
+    const [isBuildingSubmitting, setIsBuildingSubmitting] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [shakeForm, setShakeForm] = useState(false);
     const [toast, setToast] = useState<{ show: boolean; type: 'success' | 'error' | 'info'; message: string }>({ show: false, type: 'success', message: '' });
@@ -231,10 +251,47 @@ export default function RentalsPage() {
             leaseEnd: '',
             dueDay: '1',
             notes: '',
+            isPaid: false,
         });
         setFormErrors({});
         setPropertySearch('');
         setCustomerSearch('');
+    };
+
+    const handleCreateBuilding = async () => {
+        const errors: Record<string, boolean> = {};
+        if (!buildingData.name) errors.name = true;
+        
+        if (Object.keys(errors).length > 0) {
+            setBuildingErrors(errors);
+            setShakeForm(true);
+            setTimeout(() => setShakeForm(false), 500);
+            return;
+        }
+
+        try {
+            setIsBuildingSubmitting(true);
+            const response = await fetch('/api/buildings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(buildingData),
+            });
+            const data = await response.json();
+
+            if (!response.ok) throw new Error(data.error);
+
+            showToast('success', 'Building registered successfully');
+            setIsBuildingOpen(false);
+            setBuildingData({
+                name: '', location: '', buildingNumber: '', laneNumber: '', block: '',
+                complexNumber: '', streetNumber: '', usage: '', floors: '', totalUnits: '', apartmentNumbers: ''
+            });
+            fetchData(); // Refresh properties list
+        } catch (error: any) {
+            showToast('error', error.message || 'Failed to register building');
+        } finally {
+            setIsBuildingSubmitting(false);
+        }
     };
 
     const handleCreateRental = async () => {
@@ -267,6 +324,14 @@ export default function RentalsPage() {
 
         setIsSubmitting(true);
         try {
+            // Calculate paidUntil if marked as paid (1 month from start date)
+            let paidUntil = null;
+            if (formData.isPaid) {
+                const startDate = new Date(formData.leaseStart);
+                startDate.setMonth(startDate.getMonth() + 1);
+                paidUntil = startDate.toISOString().split('T')[0];
+            }
+
             const response = await fetch('/api/rentals', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -279,6 +344,7 @@ export default function RentalsPage() {
                     endDate: formData.leaseEnd,
                     dueDay: parseInt(formData.dueDay),
                     notes: formData.notes,
+                    paidUntil
                 }),
             });
 
@@ -309,6 +375,7 @@ export default function RentalsPage() {
             leaseEnd: rental.leaseEnd,
             dueDay: rental.dueDay.toString(),
             notes: rental.notes,
+            isPaid: false,
         });
         setFormErrors({});
         setIsEditOpen(true);
@@ -709,13 +776,23 @@ export default function RentalsPage() {
                         <h1 className="text-2xl font-bold text-foreground">{t.rentals.title}</h1>
                         <p className="text-sm text-muted-foreground">{t.rentals.subtitle}</p>
                     </div>
-                    <Button
-                        onClick={() => setIsCreateOpen(true)}
-                        className="bg-[#cea26e] hover:bg-[#b8915f] text-white"
-                    >
-                        <Plus className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
-                        {t.rentals.addRental}
-                    </Button>
+                    <div className="flex items-center gap-3">
+                        <Button
+                            variant="outline"
+                            onClick={() => setIsBuildingOpen(true)}
+                            className="border-[#cea26e] text-[#cea26e] hover:bg-[#cea26e]/10"
+                        >
+                            <Building2 className="h-4 w-4 mr-2" />
+                            Register Building
+                        </Button>
+                        <Button
+                            onClick={() => setIsCreateOpen(true)}
+                            className="bg-[#cea26e] hover:bg-[#b8915f] text-white"
+                        >
+                            <Plus className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
+                            {t.rentals.addRental}
+                        </Button>
+                    </div>
                 </div>
 
                 {/* Overdue Alert */}
@@ -976,6 +1053,20 @@ export default function RentalsPage() {
                                 placeholder="Optional notes..."
                             />
                         </div>
+
+                        <div className="flex items-center gap-2 pt-2">
+                            <input
+                                type="checkbox"
+                                id="isPaid"
+                                checked={formData.isPaid}
+                                onChange={(e) => setFormData({ ...formData, isPaid: e.target.checked })}
+                                className="h-4 w-4 rounded border-gray-300 text-[#cea26e] focus:ring-[#cea26e]"
+                            />
+                            <label htmlFor="isPaid" className="text-sm font-medium">
+                                First Month Paid
+                            </label>
+                            <p className="text-xs text-muted-foreground ml-2">(Sets Paid Until to 1 month from Lease Start)</p>
+                        </div>
                     </div>
 
                     {/* Footer */}
@@ -1003,6 +1094,146 @@ export default function RentalsPage() {
                                 </>
                             ) : (
                                 'Create Rental'
+                            )}
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Register Building Dialog */}
+            <Dialog open={isBuildingOpen} onOpenChange={(open) => {
+                if (!open) {
+                    setIsBuildingOpen(false);
+                    setBuildingErrors({});
+                }
+            }}>
+                <DialogContent className={`max-w-2xl max-h-[90vh] overflow-y-auto ${shakeForm ? 'animate-shake' : ''}`}>
+                    <div className="mb-4">
+                        <h2 className="text-lg font-semibold">Register Building</h2>
+                        <p className="text-sm text-muted-foreground">Register an entire rental building and its units</p>
+                    </div>
+
+                    <div className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <label className="text-sm font-medium mb-1.5 block">Building Name *</label>
+                                <Input
+                                    value={buildingData.name}
+                                    onChange={(e) => {
+                                        setBuildingData({ ...buildingData, name: e.target.value });
+                                        if (buildingErrors.name) setBuildingErrors({ ...buildingErrors, name: false });
+                                    }}
+                                    placeholder="e.g. Al Maha Building"
+                                    className={buildingErrors.name ? 'border-destructive' : ''}
+                                />
+                            </div>
+                            <div>
+                                <label className="text-sm font-medium mb-1.5 block">Usage</label>
+                                <Input
+                                    value={buildingData.usage}
+                                    onChange={(e) => setBuildingData({ ...buildingData, usage: e.target.value })}
+                                    placeholder="e.g. Residential, Commercial"
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="text-sm font-medium mb-1.5 block">Location</label>
+                            <Input
+                                value={buildingData.location}
+                                onChange={(e) => setBuildingData({ ...buildingData, location: e.target.value })}
+                                placeholder="e.g. Al Khuwair"
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <label className="text-sm font-medium mb-1.5 block">Building Number</label>
+                                <Input
+                                    value={buildingData.buildingNumber}
+                                    onChange={(e) => setBuildingData({ ...buildingData, buildingNumber: e.target.value })}
+                                />
+                            </div>
+                            <div>
+                                <label className="text-sm font-medium mb-1.5 block">Street / Lane Number</label>
+                                <Input
+                                    value={buildingData.laneNumber}
+                                    onChange={(e) => setBuildingData({ ...buildingData, laneNumber: e.target.value })}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <label className="text-sm font-medium mb-1.5 block">Block</label>
+                                <Input
+                                    value={buildingData.block}
+                                    onChange={(e) => setBuildingData({ ...buildingData, block: e.target.value })}
+                                />
+                            </div>
+                            <div>
+                                <label className="text-sm font-medium mb-1.5 block">Complex Number</label>
+                                <Input
+                                    value={buildingData.complexNumber}
+                                    onChange={(e) => setBuildingData({ ...buildingData, complexNumber: e.target.value })}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <label className="text-sm font-medium mb-1.5 block">Number of Floors</label>
+                                <Input
+                                    type="number"
+                                    value={buildingData.floors}
+                                    onChange={(e) => setBuildingData({ ...buildingData, floors: e.target.value })}
+                                />
+                            </div>
+                            <div>
+                                <label className="text-sm font-medium mb-1.5 block">Total Units to Generate</label>
+                                <Input
+                                    type="number"
+                                    value={buildingData.totalUnits}
+                                    onChange={(e) => setBuildingData({ ...buildingData, totalUnits: e.target.value })}
+                                    placeholder="e.g. 10"
+                                />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="text-sm font-medium mb-1.5 block">Specific Apartment Numbers (Optional)</label>
+                            <Input
+                                value={buildingData.apartmentNumbers}
+                                onChange={(e) => setBuildingData({ ...buildingData, apartmentNumbers: e.target.value })}
+                                placeholder="Comma separated, e.g. 101, 102, 103 (Overrides total units)"
+                            />
+                        </div>
+                    </div>
+
+                    {/* Footer */}
+                    <div className="flex gap-3 mt-6">
+                        <Button
+                            variant="outline"
+                            className="flex-1"
+                            disabled={isBuildingSubmitting}
+                            onClick={() => {
+                                setIsBuildingOpen(false);
+                            }}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            className="flex-1 bg-[#cea26e] hover:bg-[#b8915f] text-white"
+                            onClick={handleCreateBuilding}
+                            disabled={isBuildingSubmitting}
+                        >
+                            {isBuildingSubmitting ? (
+                                <>
+                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    Registering...
+                                </>
+                            ) : (
+                                'Register Building'
                             )}
                         </Button>
                     </div>

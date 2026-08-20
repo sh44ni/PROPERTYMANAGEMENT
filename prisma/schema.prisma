@@ -192,15 +192,38 @@ model ProjectUpdate {
 }
 
 // ============================================
+// BUILDINGS
+// ============================================
+model Building {
+  id             String     @id @default(cuid())
+  name           String
+  location       String?
+  buildingNumber String?
+  laneNumber     String?
+  block          String?
+  complexNumber  String?
+  streetNumber   String?
+  usage          String?
+  floors         Int?
+  totalUnits     Int        @default(0)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  properties     Property[]
+}
+
+// ============================================
 // PROPERTIES
 // ============================================
 model Property {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   projectId   String?
-  project     Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  project     Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  buildingId  String?
+  building    Building? @relation(fields: [buildingId], references: [id], onDelete: SetNull)
   unitNumber  String?  // رقم الشقة / الوحدة
   title       String
   type        String   // villa, apartment, land, building, commercial
+  listingType String   @default("rent") // rent, sale
   status      String   @default("available") // available, rented, sold
   area        String?
   location    String?
@@ -443,6 +466,7 @@ model SaleContract {
   id                   String   @id @default(cuid())
   contractNumber       String   @unique
   status               String   @default("draft") // draft, signed, completed
+  saleContractSubtype  String?  // residential_house, apartment, commercial_shop, residential_commercial_building
   
   // Seller (First Party)
   sellerNationalId     String?

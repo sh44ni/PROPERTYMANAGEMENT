@@ -30,6 +30,9 @@ import {
     ChevronDown,
     FolderOpen,
     Calendar,
+    ArrowUpCircle,
+    ArrowDownCircle,
+    PlusCircle,
 } from 'lucide-react';
 
 // Document interface
@@ -78,6 +81,42 @@ export default function DocumentsPage() {
     const [documentCategory, setDocumentCategory] = useState('other');
     const [uploadErrors, setUploadErrors] = useState<Record<string, boolean>>({});
     const [shakeForm, setShakeForm] = useState(false);
+    const [shakeTransactionForm, setShakeTransactionForm] = useState(false);
+
+    // Transaction dialog state
+    const [isTransactionOpen, setIsTransactionOpen] = useState(false);
+    const [isLoggingTransaction, setIsLoggingTransaction] = useState(false);
+    const [txForm, setTxForm] = useState({
+        category: 'income',
+        type: 'rent_payment',
+        amount: '',
+        paidBy: '',
+        paymentMethod: 'cash',
+        date: new Date().toISOString().split('T')[0],
+        description: '',
+        reference: '',
+    });
+    const [txErrors, setTxErrors] = useState<Record<string, boolean>>({});
+
+    const transactionTypes = {
+        income: [
+            { value: 'rent_payment', label: 'Rent Payment' },
+            { value: 'deposit', label: 'Deposit' },
+            { value: 'sale_payment', label: 'Sale Payment' },
+            { value: 'commission', label: 'Commission' },
+            { value: 'service_charge', label: 'Service Charge' },
+            { value: 'other_income', label: 'Other Income' },
+        ],
+        expense: [
+            { value: 'maintenance', label: 'Maintenance' },
+            { value: 'utilities', label: 'Utilities' },
+            { value: 'insurance', label: 'Insurance' },
+            { value: 'management_fee', label: 'Management Fee' },
+            { value: 'owner_payment', label: 'Owner Payment' },
+            { value: 'tax', label: 'Tax / Fees' },
+            { value: 'other_expense', label: 'Other Expense' },
+        ],
+    };
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -120,6 +159,62 @@ export default function DocumentsPage() {
     useEffect(() => {
         fetchDocuments();
     }, []);
+
+    // Handle log transaction
+    const handleLogTransaction = async () => {
+        const errors: Record<string, boolean> = {};
+        if (!txForm.amount || parseFloat(txForm.amount) <= 0) errors.amount = true;
+        if (!txForm.paidBy.trim()) errors.paidBy = true;
+
+        setTxErrors(errors);
+        if (Object.keys(errors).length > 0) {
+            setShakeTransactionForm(true);
+            setTimeout(() => setShakeTransactionForm(false), 500);
+            return;
+        }
+
+        setIsLoggingTransaction(true);
+        try {
+            const res = await fetch('/api/transactions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    category: txForm.category,
+                    type: txForm.type,
+                    amount: parseFloat(txForm.amount),
+                    paidBy: txForm.paidBy.trim(),
+                    paymentMethod: txForm.paymentMethod,
+                    date: txForm.date || new Date().toISOString(),
+                    description: txForm.description || null,
+                    reference: txForm.reference || null,
+                }),
+            });
+
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error || 'Failed to log transaction');
+            }
+
+            const result = await res.json();
+            showToast(`Transaction ${result.data?.transactionNo || ''} logged successfully`);
+            setIsTransactionOpen(false);
+            setTxForm({
+                category: 'income',
+                type: 'rent_payment',
+                amount: '',
+                paidBy: '',
+                paymentMethod: 'cash',
+                date: new Date().toISOString().split('T')[0],
+                description: '',
+                reference: '',
+            });
+            setTxErrors({});
+        } catch (error: any) {
+            showToast(error.message || 'Failed to log transaction', 'error');
+        } finally {
+            setIsLoggingTransaction(false);
+        }
+    };
 
     // Filter documents
     const filteredDocuments = useMemo(() => {
@@ -299,13 +394,23 @@ export default function DocumentsPage() {
                             {stats.total} document{stats.total !== 1 ? 's' : ''} • {stats.totalSize} total
                         </p>
                     </div>
-                    <Button
-                        onClick={() => setIsUploadOpen(true)}
-                        className="bg-[#cea26e] hover:bg-[#b8915f] text-white"
-                    >
-                        <Upload className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
-                        {t.documents.uploadDocument}
-                    </Button>
+                    <div className="flex gap-2">
+                        <Button
+                            onClick={() => setIsTransactionOpen(true)}
+                            variant="outline"
+                            className="border-[#cea26e] text-[#cea26e] hover:bg-[#cea26e]/10"
+                        >
+                            <PlusCircle className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
+                            Log Transaction
+                        </Button>
+                        <Button
+                            onClick={() => setIsUploadOpen(true)}
+                            className="bg-[#cea26e] hover:bg-[#b8915f] text-white"
+                        >
+                            <Upload className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
+                            {t.documents.uploadDocument}
+                        </Button>
+                    </div>
                 </div>
 
                 {/* Search and Filter */}
@@ -520,6 +625,171 @@ export default function DocumentsPage() {
                         <DialogFooter className="mt-4">
                             <Button variant="outline" onClick={() => setIsDeleteOpen(false)}>Cancel</Button>
                             <Button variant="destructive" onClick={handleDelete}>Delete</Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+
+                {/* Log Transaction Dialog */}
+                <Dialog open={isTransactionOpen} onOpenChange={setIsTransactionOpen}>
+                    <DialogContent className="max-w-lg">
+                        <DialogHeader>
+                            <DialogTitle className="flex items-center gap-2">
+                                <PlusCircle className="h-5 w-5 text-[#cea26e]" />
+                                Log Transaction
+                            </DialogTitle>
+                        </DialogHeader>
+                        <div className={`space-y-4 ${shakeTransactionForm ? 'animate-shake' : ''}`}>
+
+                            {/* Category toggle */}
+                            <div>
+                                <label className="text-sm font-medium mb-2 block">Category</label>
+                                <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setTxForm({ ...txForm, category: 'income', type: 'rent_payment' })}
+                                        className={`flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 text-sm font-medium transition-colors ${
+                                            txForm.category === 'income'
+                                                ? 'border-green-500 bg-green-500/10 text-green-600'
+                                                : 'border-border text-muted-foreground hover:border-green-400'
+                                        }`}
+                                    >
+                                        <ArrowUpCircle className="h-4 w-4" /> Income
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setTxForm({ ...txForm, category: 'expense', type: 'maintenance' })}
+                                        className={`flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 text-sm font-medium transition-colors ${
+                                            txForm.category === 'expense'
+                                                ? 'border-red-500 bg-red-500/10 text-red-600'
+                                                : 'border-border text-muted-foreground hover:border-red-400'
+                                        }`}
+                                    >
+                                        <ArrowDownCircle className="h-4 w-4" /> Expense
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Type */}
+                            <div>
+                                <label className="text-sm font-medium mb-1.5 block">Transaction Type</label>
+                                <select
+                                    value={txForm.type}
+                                    onChange={(e) => setTxForm({ ...txForm, type: e.target.value })}
+                                    className="w-full px-3 py-2 rounded-md border border-border bg-background text-sm"
+                                >
+                                    {transactionTypes[txForm.category as 'income' | 'expense'].map(t => (
+                                        <option key={t.value} value={t.value}>{t.label}</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                {/* Amount */}
+                                <div>
+                                    <label className="text-sm font-medium mb-1.5 block">Amount (OMR) *</label>
+                                    <Input
+                                        type="number"
+                                        step="0.001"
+                                        min="0"
+                                        value={txForm.amount}
+                                        onChange={(e) => {
+                                            setTxForm({ ...txForm, amount: e.target.value });
+                                            if (txErrors.amount) setTxErrors({ ...txErrors, amount: false });
+                                        }}
+                                        placeholder="0.000"
+                                        className={txErrors.amount ? 'border-destructive' : ''}
+                                    />
+                                </div>
+
+                                {/* Date */}
+                                <div>
+                                    <label className="text-sm font-medium mb-1.5 block">Date</label>
+                                    <Input
+                                        type="date"
+                                        value={txForm.date}
+                                        onChange={(e) => setTxForm({ ...txForm, date: e.target.value })}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Paid By */}
+                            <div>
+                                <label className="text-sm font-medium mb-1.5 block">Paid By / Received From *</label>
+                                <Input
+                                    value={txForm.paidBy}
+                                    onChange={(e) => {
+                                        setTxForm({ ...txForm, paidBy: e.target.value });
+                                        if (txErrors.paidBy) setTxErrors({ ...txErrors, paidBy: false });
+                                    }}
+                                    placeholder="Name of payer or payee"
+                                    className={txErrors.paidBy ? 'border-destructive' : ''}
+                                />
+                            </div>
+
+                            {/* Payment Method */}
+                            <div>
+                                <label className="text-sm font-medium mb-1.5 block">Payment Method</label>
+                                <select
+                                    value={txForm.paymentMethod}
+                                    onChange={(e) => setTxForm({ ...txForm, paymentMethod: e.target.value })}
+                                    className="w-full px-3 py-2 rounded-md border border-border bg-background text-sm"
+                                >
+                                    <option value="cash">Cash</option>
+                                    <option value="bank_transfer">Bank Transfer</option>
+                                    <option value="cheque">Cheque</option>
+                                    <option value="card">Card</option>
+                                </select>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                {/* Reference */}
+                                <div>
+                                    <label className="text-sm font-medium mb-1.5 block">Reference No.</label>
+                                    <Input
+                                        value={txForm.reference}
+                                        onChange={(e) => setTxForm({ ...txForm, reference: e.target.value })}
+                                        placeholder="Cheque / transfer ref."
+                                    />
+                                </div>
+
+                                {/* Description */}
+                                <div>
+                                    <label className="text-sm font-medium mb-1.5 block">Description</label>
+                                    <Input
+                                        value={txForm.description}
+                                        onChange={(e) => setTxForm({ ...txForm, description: e.target.value })}
+                                        placeholder="Optional note"
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Summary preview */}
+                            {txForm.amount && parseFloat(txForm.amount) > 0 && (
+                                <div className={`rounded-lg p-3 text-sm font-medium flex items-center gap-2 ${
+                                    txForm.category === 'income'
+                                        ? 'bg-green-500/10 text-green-700 border border-green-200'
+                                        : 'bg-red-500/10 text-red-700 border border-red-200'
+                                }`}>
+                                    {txForm.category === 'income'
+                                        ? <ArrowUpCircle className="h-4 w-4 flex-shrink-0" />
+                                        : <ArrowDownCircle className="h-4 w-4 flex-shrink-0" />
+                                    }
+                                    {txForm.category === 'income' ? 'Receiving' : 'Paying'} OMR {parseFloat(txForm.amount).toFixed(3)}
+                                    {' '}via {txForm.paymentMethod.replace('_', ' ')}
+                                    {txForm.paidBy ? ` • ${txForm.paidBy}` : ''}
+                                </div>
+                            )}
+                        </div>
+                        <DialogFooter className="mt-6">
+                            <Button variant="outline" onClick={() => setIsTransactionOpen(false)} disabled={isLoggingTransaction}>Cancel</Button>
+                            <Button
+                                onClick={handleLogTransaction}
+                                disabled={isLoggingTransaction}
+                                className={txForm.category === 'income' ? 'bg-green-600 hover:bg-green-700 text-white' : 'bg-[#cea26e] hover:bg-[#b8915f] text-white'}
+                            >
+                                {isLoggingTransaction ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <PlusCircle className="h-4 w-4 mr-2" />}
+                                Log Transaction
+                            </Button>
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>

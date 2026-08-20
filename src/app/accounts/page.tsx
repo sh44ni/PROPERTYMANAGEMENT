@@ -122,6 +122,7 @@ const expenseTypes = [
     { value: 'utilities', label: 'Utilities' },
     { value: 'taxes', label: 'Taxes' },
     { value: 'insurance', label: 'Insurance' },
+    { value: 'miscellaneous', label: 'Miscellaneous / Incidental' },
     { value: 'other_expense', label: 'Other Expense' },
 ];
 
@@ -188,6 +189,19 @@ export default function AccountsPage() {
     const [propertySearch, setPropertySearch] = useState('');
     const [customerSearch, setCustomerSearch] = useState('');
     const [ownerSearch, setOwnerSearch] = useState('');
+
+    // New project inline creation
+    const [newProjectName, setNewProjectName] = useState('');
+    const [isCreatingProject, setIsCreatingProject] = useState(false);
+
+    // Miscellaneous expense line items
+    const [miscExpenses, setMiscExpenses] = useState<{ label: string; amount: string }[]>([{ label: '', amount: '' }]);
+
+    const addMiscExpense = () => setMiscExpenses(prev => [...prev, { label: '', amount: '' }]);
+    const removeMiscExpense = (i: number) => setMiscExpenses(prev => prev.filter((_, idx) => idx !== i));
+    const updateMiscExpense = (i: number, field: 'label' | 'amount', val: string) =>
+        setMiscExpenses(prev => prev.map((row, idx) => idx === i ? { ...row, [field]: val } : row));
+    const miscTotal = miscExpenses.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
 
     // Tax Invoice state
     const [isTaxInvoiceOpen, setIsTaxInvoiceOpen] = useState(false);
@@ -440,6 +454,46 @@ export default function AccountsPage() {
             date: new Date().toISOString().split('T')[0],
         });
         setFormErrors({});
+        setMiscExpenses([{ label: '', amount: '' }]);
+        setNewProjectName('');
+    };
+
+    const handleCreateNewProject = async () => {
+        const name = newProjectName.trim();
+        if (!name) return;
+        // Dedup check
+        const existing = projects.find(p => p.name.trim().toLowerCase() === name.toLowerCase());
+        if (existing) {
+            setFormData(prev => ({ ...prev, projectId: existing.id, propertyId: '' }));
+            setProjectDropdownOpen(false);
+            setProjectSearch('');
+            setNewProjectName('');
+            if (formErrors.projectId) setFormErrors(e => ({ ...e, projectId: false }));
+            showToast('info', `Project "${existing.name}" already exists — selected it`);
+            return;
+        }
+        setIsCreatingProject(true);
+        try {
+            const res = await fetch('/api/projects', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name }),
+            });
+            if (!res.ok) throw new Error('Failed to create project');
+            const result = await res.json();
+            const created = result.data;
+            setProjects(prev => [{ id: created.id, name: created.name }, ...prev]);
+            setFormData(prev => ({ ...prev, projectId: created.id, propertyId: '' }));
+            setProjectDropdownOpen(false);
+            setProjectSearch('');
+            setNewProjectName('');
+            if (formErrors.projectId) setFormErrors(e => ({ ...e, projectId: false }));
+            showToast('success', `Project "${name}" created and selected`);
+        } catch {
+            showToast('error', 'Failed to create project');
+        } finally {
+            setIsCreatingProject(false);
+        }
     };
 
     const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -456,7 +510,8 @@ export default function AccountsPage() {
     const handleCreateTransaction = async () => {
         const errors: Record<string, boolean> = {};
         if (!formData.amount || parseFloat(formData.amount) <= 0) errors.amount = true;
-        if (!(formData.category === 'income' && formData.type === 'rent_payment') && !formData.projectId) errors.projectId = true;
+        // Project not required for miscellaneous type
+        if (!(formData.category === 'income' && formData.type === 'rent_payment') && formData.type !== 'miscellaneous' && !formData.projectId) errors.projectId = true;
         if (formData.category === 'income' && !formData.customerId) errors.customerId = true;
         if (formData.category === 'expense' && !formData.paidBy.trim()) errors.paidBy = true;
         if (!formData.date) errors.date = true;
@@ -474,6 +529,16 @@ export default function AccountsPage() {
             const customer = getCustomer(formData.customerId);
             const paidByValue = formData.category === 'income' ? (customer?.name || formData.paidBy) : formData.paidBy;
 
+            // Build description: combine user description + misc expense breakdown
+            let descriptionParts: string[] = [];
+            if (formData.description) descriptionParts.push(formData.description);
+            if (formData.category === 'expense' && formData.type === 'miscellaneous') {
+                const validMisc = miscExpenses.filter(r => r.label.trim() && parseFloat(r.amount) > 0);
+                if (validMisc.length > 0) {
+                    descriptionParts.push('Misc: ' + validMisc.map(r => `${r.label} (OMR ${parseFloat(r.amount).toFixed(3)})`).join(', '));
+                }
+            }
+
             const response = await fetch('/api/transactions', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -482,9 +547,10 @@ export default function AccountsPage() {
                     type: formData.type,
                     amount: parseFloat(formData.amount),
                     paidBy: paidByValue,
-                    description: formData.description || paidByValue,
+                    description: descriptionParts.join(' | ') || paidByValue,
                     customerId: formData.category === 'income' ? formData.customerId : undefined,
                     propertyId: formData.propertyId || undefined,
+                    projectId: formData.projectId || undefined,
                     rentalId: formData.type === 'rent_payment' && formData.rentalId ? formData.rentalId : undefined,
                     paymentMethod: formData.paymentMethod,
                     reference: formData.reference || undefined,
@@ -1188,10 +1254,34 @@ export default function AccountsPage() {
                                                     </button>
                                                 ))}
                                             {projects.filter(p => p.name.toLowerCase().includes(projectSearch.toLowerCase())).length === 0 && (
-                                                <div className="p-4 text-center text-sm text-muted-foreground">
-                                                    No projects found
+                                                <div className="p-2 text-center text-xs text-muted-foreground">
+                                                    No existing projects match
                                                 </div>
                                             )}
+                                        </div>
+                                        {/* Create new project inline */}
+                                        <div className="p-2 border-t border-border bg-muted/20">
+                                            <p className="text-xs text-muted-foreground mb-1.5 px-1">Or create a new project:</p>
+                                            <div className="flex gap-1">
+                                                <input
+                                                    type="text"
+                                                    placeholder="New project name..."
+                                                    value={newProjectName}
+                                                    onChange={(e) => setNewProjectName(e.target.value)}
+                                                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleCreateNewProject(); } }}
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    className="flex-1 h-8 px-2 text-xs rounded-md border border-border bg-background focus:outline-none focus:ring-2 focus:ring-[#cea26e]/50"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={handleCreateNewProject}
+                                                    disabled={!newProjectName.trim() || isCreatingProject}
+                                                    className="px-3 h-8 rounded-md bg-[#cea26e] text-white text-xs font-medium hover:bg-[#c49b63] disabled:opacity-50 transition-colors flex items-center gap-1 whitespace-nowrap"
+                                                >
+                                                    {isCreatingProject ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
+                                                    Add
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
                                 )}
@@ -1517,6 +1607,67 @@ export default function AccountsPage() {
                                 </label>
                             )}
                         </div>
+
+                        {/* Miscellaneous Expense Line Items */}
+                        {formData.category === 'expense' && formData.type === 'miscellaneous' && (
+                            <div className="bg-amber-50/50 dark:bg-amber-900/10 border border-amber-200/60 rounded-lg p-4 space-y-3">
+                                <div className="flex items-center justify-between">
+                                    <label className="text-sm font-semibold text-amber-800 dark:text-amber-400">
+                                        Miscellaneous Items
+                                        {miscTotal > 0 && (
+                                            <span className="ml-2 text-xs font-normal text-muted-foreground">(Total: OMR {miscTotal.toFixed(3)})</span>
+                                        )}
+                                    </label>
+                                    <button
+                                        type="button"
+                                        onClick={addMiscExpense}
+                                        className="flex items-center gap-1 text-xs px-2 py-1 rounded bg-amber-600 text-white hover:bg-amber-700 transition-colors"
+                                    >
+                                        <Plus className="h-3 w-3" /> Add Item
+                                    </button>
+                                </div>
+                                {miscExpenses.map((row, i) => (
+                                    <div key={i} className="flex gap-2 items-center">
+                                        <Input
+                                            placeholder={`Item ${i + 1} label`}
+                                            value={row.label}
+                                            onChange={(e) => updateMiscExpense(i, 'label', e.target.value)}
+                                            className="flex-1 h-8 text-xs"
+                                        />
+                                        <Input
+                                            type="number"
+                                            placeholder="0.000"
+                                            value={row.amount}
+                                            onChange={(e) => {
+                                                updateMiscExpense(i, 'amount', e.target.value);
+                                                // Auto-sum into amount field
+                                                const newTotal = miscExpenses
+                                                    .map((r, idx) => idx === i ? parseFloat(e.target.value) || 0 : parseFloat(r.amount) || 0)
+                                                    .reduce((s, v) => s + v, 0);
+                                                if (newTotal > 0) setFormData(prev => ({ ...prev, amount: newTotal.toFixed(3) }));
+                                            }}
+                                            className="w-28 h-8 text-xs"
+                                        />
+                                        {miscExpenses.length > 1 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    removeMiscExpense(i);
+                                                    const newTotal = miscExpenses
+                                                        .filter((_, idx) => idx !== i)
+                                                        .reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+                                                    setFormData(prev => ({ ...prev, amount: newTotal > 0 ? newTotal.toFixed(3) : '' }));
+                                                }}
+                                                className="p-1 text-destructive hover:bg-destructive/10 rounded transition-colors"
+                                            >
+                                                <X className="h-3.5 w-3.5" />
+                                            </button>
+                                        )}
+                                    </div>
+                                ))}
+                                <p className="text-xs text-muted-foreground">Items are auto-summed into the Amount field above</p>
+                            </div>
+                        )}
 
                         {/* Description */}
                         <div>

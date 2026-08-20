@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
         const { searchParams } = new URL(request.url);
         const search = searchParams.get('search');
 
-        const [customers, activeRentalsByCustomer, paymentsByCustomer] = await Promise.all([
+        const [customers, activeRentalsByCustomer, paymentsByCustomer, ownedProperties, boughtContracts, allRentals] = await Promise.all([
             prisma.customer.findMany({
                 where: search
                     ? {
@@ -59,6 +59,20 @@ export async function GET(request: NextRequest) {
                 },
                 _sum: { amount: true },
             }),
+            prisma.property.groupBy({
+                by: ['ownerId', 'status'],
+                where: { ownerId: { not: null } },
+                _count: { _all: true },
+            }),
+            prisma.saleContract.groupBy({
+                by: ['buyerId'],
+                where: { buyerId: { not: null } },
+                _count: { _all: true },
+            }),
+            prisma.rental.groupBy({
+                by: ['customerId', 'paymentStatus'],
+                _count: { _all: true },
+            }),
         ]);
 
         const rentalsMap = new Map<string, number>();
@@ -70,10 +84,37 @@ export async function GET(request: NextRequest) {
             if (row.customerId) paymentsMap.set(row.customerId, row._sum.amount ?? 0);
         }
 
+        const rolesMap = new Map<string, Set<string>>();
+        for (const c of customers) rolesMap.set(c.id, new Set<string>());
+
+        for (const p of ownedProperties) {
+            if (!p.ownerId) continue;
+            const roles = rolesMap.get(p.ownerId) || new Set();
+            if (p.status === 'sold') roles.add('Seller');
+            if (p.status === 'rented') roles.add('Landlord');
+            rolesMap.set(p.ownerId, roles);
+        }
+
+        for (const s of boughtContracts) {
+            if (!s.buyerId) continue;
+            const roles = rolesMap.get(s.buyerId) || new Set();
+            if (s._count._all > 0) roles.add('Buyer');
+            rolesMap.set(s.buyerId, roles);
+        }
+
+        for (const r of allRentals) {
+            if (!r.customerId) continue;
+            const roles = rolesMap.get(r.customerId) || new Set();
+            if (r.paymentStatus === 'paid') roles.add('Paid Tenant');
+            else roles.add('Tenant');
+            rolesMap.set(r.customerId, roles);
+        }
+
         const customersWithStats = customers.map((c) => ({
             ...c,
             currentRentals: rentalsMap.get(c.id) ?? 0,
             totalPayments: paymentsMap.get(c.id) ?? 0,
+            roles: Array.from(rolesMap.get(c.id) || []),
         }));
 
         return cachedJson({ data: customersWithStats }, { cdn: 20, swr: 60 });

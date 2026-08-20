@@ -15,6 +15,7 @@ interface SaleContractInstallmentPdf {
 interface SaleContract {
     id?: string;
     contractNumber: string;
+    saleContractSubtype?: string; // residential_house, apartment, commercial_shop, residential_commercial_building
     // Seller
     sellerId?: string;
     sellerCivilId?: string;
@@ -63,6 +64,21 @@ interface SaleContract {
     createdAt: string;
 }
 
+// Subtype → { title, clause1Phrase }
+function getSubtypeLabels(subtype?: string): { title: string; clause1Phrase: string } {
+    switch (subtype) {
+        case 'apartment':
+            return { title: 'عقد بيع شقة سكنية', clause1Phrase: 'شقةً سكنيةً' };
+        case 'commercial_shop':
+            return { title: 'عقد بيع محل تجاري', clause1Phrase: 'محلًا تجاريًا' };
+        case 'residential_commercial_building':
+            return { title: 'عقد بيع مبنى سكني / تجاري', clause1Phrase: 'مبنىً سكنيًا / تجاريًا' };
+        case 'residential_house':
+        default:
+            return { title: 'عقد بيع منزل سكني', clause1Phrase: 'منزلًا سكنيًا جاهزًا' };
+    }
+}
+
 // Get logo as SVG string
 function getLogoSvg(): string {
     try {
@@ -87,12 +103,14 @@ const formatDate = (dateString: string): string => {
 
 // Generate HTML from template with contract data
 function generateHTML(contract: SaleContract, logoSvg: string): string {
+    const { title, clause1Phrase } = getSubtypeLabels(contract.saleContractSubtype);
+
     return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>عقد بيع منزل سكني - ${contract.contractNumber}</title>
+    <title>${title} - ${contract.contractNumber}</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap');
@@ -401,7 +419,7 @@ function generateHTML(contract: SaleContract, logoSvg: string): string {
                     </div>
                 </div>
                 
-                <h1 class="document-title">عقد بيع منزل سكني</h1>
+                <h1 class="document-title">${title}</h1>
                 
                 <p class="document-subtitle">
                     تم بحمد لله الإتفاق بين الأطراف الموضحة بياناتهم فيما يلي :
@@ -485,22 +503,22 @@ function generateHTML(contract: SaleContract, logoSvg: string): string {
             <div class="terms-section">
                 <div class="term-item">
                     <span class="term-number">1-</span>
-                    باع الطرف الأول إلى الطرف الثاني منزلًا سكنيًا جاهزًا مقامًا على قطعة الأرض رقم (${contract.propertyLandNumber || '........'})، الكائنة في محافظة ${contract.propertyGovernorate || '........'} – ولاية ${contract.propertyWilaya || '........'} – منطقة ${contract.propertyLocation || '........'}${contract.propertyPhase ? ` (${contract.propertyPhase})` : ''}، سلطنة عُمان.
+                    باع الطرف الأول إلى الطرف الثاني ${clause1Phrase} مقامًا على قطعة الأرض رقم (${contract.propertyLandNumber || '........'})، الكائنة في محافظة ${contract.propertyGovernorate || '........'} – ولاية ${contract.propertyWilaya || '........'} – منطقة ${contract.propertyLocation || '........'}${contract.propertyPhase ? ` (${contract.propertyPhase})` : ''}، سلطنة عُمان.
                 </div>
 
                 <div class="term-item">
                     <span class="term-number">2-</span>
-                    تم هذا الاتفاق مقابل مبلغ إجمالي قدره <strong>(${contract.totalPrice?.toLocaleString('en-US') || '0'})</strong> ${contract.totalPriceWords || '........'} ريال عماني فقط.
+                    تم هذا الاتفاق مقابل مبلغ إجمالي قدره <strong>(${contract.totalPrice?.toLocaleString('en-US') || '0'})</strong> ${contract.totalPriceWords || '........'} فقط.
                 </div>
 
                 <div class="term-item">
                     <span class="term-number">3-</span>
-                    يقر الطرف الأول بأنه استلم مبلغًا وقدره <strong>(${contract.depositAmount?.toLocaleString('en-US') || '........'})</strong> ${contract.depositAmountWords || '........'} ريال عماني كدفعة مقدمة من ثمن البيع.
+                    يقر الطرف الأول بأنه استلم مبلغًا وقدره <strong>(${contract.depositAmount?.toLocaleString('en-US') || '........'})</strong> ${contract.depositAmountWords || '........'} كدفعة مقدمة من ثمن البيع.
                 </div>
 
                 <div class="term-item">
                     <span class="term-number">4-</span>
-                    يقر الطرف الثاني بالتزامه بسداد المبلغ المتبقي وقدره <strong>(${contract.remainingAmount?.toLocaleString('en-US') || '........'})</strong> ${contract.remainingAmountWords || '........'} ريال عماني عند التنازل الرسمي في وزارة الإسكان.
+                    يقر الطرف الثاني بالتزامه بسداد المبلغ المتبقي وقدره <strong>(${contract.remainingAmount?.toLocaleString('en-US') || '........'})</strong> ${contract.remainingAmountWords || '........'} عند التنازل الرسمي في وزارة الإسكان.
                 </div>
 
                 <div class="term-item">

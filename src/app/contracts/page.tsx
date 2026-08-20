@@ -94,20 +94,24 @@ interface SaleContract {
     contractNumber: string;
     contractType: 'sale';
     status: 'signed' | 'draft';
+    saleContractSubtype?: string; // residential_house, apartment, commercial_shop, residential_commercial_building
     projectId?: string;
     projectName?: string;
     sellerId?: string;
     sellerName: string;
+    sellerNationalId?: string;
     sellerCR?: string;
     sellerNationality?: string;
     sellerAddress?: string;
     sellerPhone?: string;
     buyerId?: string;
     buyerName: string;
+    buyerNationalId?: string;
     buyerCR?: string;
     buyerNationality?: string;
     buyerAddress?: string;
     buyerPhone?: string;
+    buyerEmail?: string;
     propertyWilaya: string;
     propertyGovernorate?: string;
     propertyPhase?: string;
@@ -185,6 +189,7 @@ const initialRentalForm = {
 
 const initialSaleForm = {
     projectId: '',
+    saleContractSubtype: 'residential_house',
     sellerNationalId: '1603540',
     sellerName: 'Telal Al-Bidaya LLC',
     sellerCR: '1603540',
@@ -197,6 +202,7 @@ const initialSaleForm = {
     buyerNationality: '',
     buyerAddress: '',
     buyerPhone: '',
+    buyerEmail: '',
     propertyWilaya: '',
     propertyGovernorate: '',
     propertyPhase: '',
@@ -245,9 +251,13 @@ export default function ContractsPage() {
     const [selectedSaleUnitId, setSelectedSaleUnitId] = useState('');
     const [loadingSaleUnits, setLoadingSaleUnits] = useState(false);
 
-    // Customer selector state
+    // Customer selector state (rental tenant)
     const [customerDropdownOpen, setCustomerDropdownOpen] = useState(false);
     const [customerSearch, setCustomerSearch] = useState('');
+
+    // Buyer customer selector state (sale)
+    const [buyerDropdownOpen, setBuyerDropdownOpen] = useState(false);
+    const [buyerSearch, setBuyerSearch] = useState('');
 
     // Editing state
     const [editingContractId, setEditingContractId] = useState<string | null>(null);
@@ -270,6 +280,8 @@ export default function ContractsPage() {
     // Project selector for sale form
     const [saleProjectDropdownOpen, setSaleProjectDropdownOpen] = useState(false);
     const [saleProjectSearch, setSaleProjectSearch] = useState('');
+    const [newProjectName, setNewProjectName] = useState('');
+    const [isCreatingProject, setIsCreatingProject] = useState(false);
 
     // Sale installments state
     const [installmentCount, setInstallmentCount] = useState<number>(1);
@@ -282,8 +294,21 @@ export default function ContractsPage() {
         order: number;
     }>>([{ amount: '', amountWords: '', dueDate: '', notes: '', order: 0 }]);
 
+    const addInstallment = () => {
+        setInstallments(prev => [
+            ...prev,
+            { amount: '', amountWords: '', dueDate: '', notes: '', order: prev.length }
+        ]);
+        setInstallmentCount(prev => prev + 1);
+    };
+
+    const removeInstallment = (index: number) => {
+        setInstallments(prev => prev.filter((_, i) => i !== index).map((item, i) => ({ ...item, order: i })));
+        setInstallmentCount(prev => Math.max(1, prev - 1));
+    };
+
     const updateInstallmentCount = (count: number) => {
-        const n = Math.max(1, Math.min(50, count));
+        const n = Math.max(1, count);
         setInstallmentCount(n);
         setInstallments(prev => {
             const next = [...prev];
@@ -521,6 +546,45 @@ export default function ContractsPage() {
         }
     };
 
+    // Create a new project inline from the Sale contract form
+    const handleCreateNewProject = async () => {
+        const name = newProjectName.trim();
+        if (!name) return;
+
+        // Check for duplicate first
+        const existing = saleProjects.find((p: any) => p.name.trim().toLowerCase() === name.toLowerCase());
+        if (existing) {
+            handleSaleProjectSelect(existing.id);
+            setSaleProjectDropdownOpen(false);
+            setSaleProjectSearch('');
+            setNewProjectName('');
+            showToast(`Project "${existing.name}" already exists — selected it`, 'success');
+            return;
+        }
+
+        setIsCreatingProject(true);
+        try {
+            const res = await fetch('/api/projects', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name }),
+            });
+            if (!res.ok) throw new Error('Failed to create project');
+            const result = await res.json();
+            const newProject = result.data;
+            setSaleProjects((prev: any[]) => [newProject, ...prev]);
+            handleSaleProjectSelect(newProject.id);
+            setSaleProjectDropdownOpen(false);
+            setSaleProjectSearch('');
+            setNewProjectName('');
+            showToast(`Project "${name}" created and selected`, 'success');
+        } catch {
+            showToast('Failed to create project', 'error');
+        } finally {
+            setIsCreatingProject(false);
+        }
+    };
+
     // Sale: auto-fill form when a unit is selected
     const handleSaleUnitSelect = (unitId: string) => {
         setSelectedSaleUnitId(unitId);
@@ -616,6 +680,7 @@ export default function ContractsPage() {
             setEditingContractType('sale');
             setSaleForm({
                 projectId: sc.projectId || '',
+                saleContractSubtype: sc.saleContractSubtype || 'residential_house',
                 sellerNationalId: sc.sellerNationalId || '1603540',
                 sellerName: sc.sellerName || 'Telal Al-Bidaya LLC',
                 sellerCR: sc.sellerCR || '1603540',
@@ -628,6 +693,7 @@ export default function ContractsPage() {
                 buyerNationality: sc.buyerNationality || '',
                 buyerAddress: sc.buyerAddress || '',
                 buyerPhone: sc.buyerPhone || '',
+                buyerEmail: sc.buyerEmail || '',
                 propertyWilaya: sc.propertyWilaya || '',
                 propertyGovernorate: sc.propertyGovernorate || '',
                 propertyPhase: sc.propertyPhase || '',
@@ -647,7 +713,7 @@ export default function ContractsPage() {
                 remainingAmountWords: sc.remainingAmountWords || '',
                 remainingDueDate: sc.remainingDueDate || '',
                 finalPaymentAmount: sc.finalPaymentAmount ? String(sc.finalPaymentAmount) : '',
-                finalPaymentWords: sc.finalPaymentWords || '',
+                finalPaymentWords: sc.finalPaymentAmountWords || '',
                 constructionStartDate: sc.constructionStartDate || '',
                 constructionEndDate: sc.constructionEndDate || '',
                 contractNotes: (sc as any).contractNotes || '',
@@ -774,6 +840,46 @@ export default function ContractsPage() {
 
         try {
             const isEditing = !!editingContractId && editingContractType === 'sale';
+
+            // --- Auto-create buyer customer if not already in list ---
+            let buyerId: string | undefined = undefined;
+            const existingCustomer = customers.find(
+                c => c.name.trim().toLowerCase() === saleForm.buyerName.trim().toLowerCase()
+            );
+            if (existingCustomer) {
+                buyerId = existingCustomer.id;
+            } else if (saleForm.buyerName.trim()) {
+                try {
+                    const custRes = await fetch('/api/customers', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            name: saleForm.buyerName.trim(),
+                            phone: saleForm.buyerPhone || 'N/A',
+                            email: saleForm.buyerEmail || undefined,
+                            nationality: saleForm.buyerNationality || undefined,
+                            address: saleForm.buyerAddress || undefined,
+                        }),
+                    });
+                    if (custRes.ok) {
+                        const custResult = await custRes.json();
+                        buyerId = custResult.data?.id;
+                        if (custResult.data) {
+                            setCustomers(prev => [...prev, {
+                                id: custResult.data.id,
+                                customerId: 'CUS-' + custResult.data.id.substring(0, 4).toUpperCase(),
+                                name: custResult.data.name,
+                                email: custResult.data.email || '',
+                                phone: custResult.data.phone || '',
+                                idNumber: custResult.data.idNumber1 || '',
+                                address: custResult.data.address || '',
+                            }]);
+                            showToast(`New buyer "${saleForm.buyerName}" saved to customers`, 'success');
+                        }
+                    }
+                } catch { /* silent — contract still saves without buyerId */ }
+            }
+
             const url = isEditing ? `/api/contracts/${editingContractId}?type=sale` : '/api/contracts';
             const method = isEditing ? 'PUT' : 'POST';
 
@@ -784,6 +890,8 @@ export default function ContractsPage() {
                     contractType: 'sale',
                     status: 'signed',
                     ...saleForm,
+                    buyerId,
+                    saleContractSubtype: saleForm.saleContractSubtype,
                     totalPrice: parseFloat(saleForm.totalPrice) || 0,
                     depositAmount: parseFloat(saleForm.depositAmount) || 0,
                     depositAmountWords: saleForm.depositAmountWords || '',
@@ -810,7 +918,7 @@ export default function ContractsPage() {
             const result = await apiResponse.json();
             const savedContract = result.data;
 
-            // Upload attachments if any
+            // Upload attachments
             if (saleAttachmentFiles.length > 0) {
                 const attachFormData = new FormData();
                 saleAttachmentFiles.forEach(f => attachFormData.append('files', f));
@@ -841,6 +949,7 @@ export default function ContractsPage() {
                         ...saleForm,
                         ...savedContract,
                         contractNumber,
+                        saleContractSubtype: saleForm.saleContractSubtype || 'residential_house',
                         installments: pdfInstallments,
                         totalPrice: parseFloat(saleForm.totalPrice) || 0,
                         totalPriceWords: saleForm.totalPriceWords || numberToArabicWords(parseFloat(saleForm.totalPrice) || 0),
@@ -854,6 +963,8 @@ export default function ContractsPage() {
 
             if (pdfResponse.ok) {
                 const blob = await pdfResponse.blob();
+
+                // Trigger browser download
                 const pdfUrl = URL.createObjectURL(blob);
                 const link = document.createElement('a');
                 link.href = pdfUrl;
@@ -862,6 +973,33 @@ export default function ContractsPage() {
                 link.click();
                 document.body.removeChild(link);
                 URL.revokeObjectURL(pdfUrl);
+
+                // Auto-send email to buyer if email provided
+                if (saleForm.buyerEmail && saleForm.buyerEmail.trim()) {
+                    try {
+                        const arrayBuffer = await blob.arrayBuffer();
+                        const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+                        const emailRes = await fetch('/api/send-contract-email', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                buyerEmail: saleForm.buyerEmail.trim(),
+                                buyerName: saleForm.buyerName,
+                                contractNumber,
+                                saleContractSubtype: saleForm.saleContractSubtype || 'residential_house',
+                                totalPrice: parseFloat(saleForm.totalPrice) || 0,
+                                pdfBase64: base64,
+                            }),
+                        });
+                        if (emailRes.ok) {
+                            showToast(`Contract emailed to ${saleForm.buyerEmail}`);
+                        } else {
+                            showToast('Contract saved & downloaded — email delivery failed', 'error');
+                        }
+                    } catch {
+                        showToast('Contract saved & downloaded — email delivery failed', 'error');
+                    }
+                }
             } else {
                 showToast('Contract saved but PDF generation failed', 'error');
             }
@@ -1461,6 +1599,22 @@ export default function ContractsPage() {
                             <DialogTitle>{editingContractId && editingContractType === 'sale' ? 'Edit Sale Contract' : 'Create Sale Contract'}</DialogTitle>
                         </DialogHeader>
                         <div className={`space-y-6 ${shakeSaleForm ? 'animate-shake' : ''}`}>
+                            {/* Contract Subtype */}
+                            <div className="bg-[#cea26e]/10 border border-[#cea26e]/30 rounded-lg p-4">
+                                <label className="text-xs font-semibold text-[#cea26e] mb-2 block">نوع عقد البيع / Contract Type *</label>
+                                <select
+                                    value={saleForm.saleContractSubtype}
+                                    onChange={(e) => setSaleForm({ ...saleForm, saleContractSubtype: e.target.value })}
+                                    className="w-full px-3 py-2 rounded-md border border-[#cea26e]/40 bg-background text-sm font-medium"
+                                >
+                                    <option value="residential_house">منزل سكني — Residential House</option>
+                                    <option value="apartment">شقة سكنية — Apartment</option>
+                                    <option value="commercial_shop">محل تجاري — Commercial Shop</option>
+                                    <option value="residential_commercial_building">مبنى سكني / تجاري — Residential/Commercial Building</option>
+                                </select>
+                                <p className="text-xs text-muted-foreground mt-1">يتغير عنوان العقد وصياغة البند الأول تلقائيًا حسب النوع المختار</p>
+                            </div>
+
                             {/* Seller Section */}
                             <div className="bg-muted/30 rounded-lg p-4">
                                 <h3 className="font-semibold mb-3 flex items-center gap-2">
@@ -1501,7 +1655,78 @@ export default function ContractsPage() {
                                     <Users className="h-4 w-4 text-[#cea26e]" />
                                     Buyer (Second Party)
                                 </h3>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                                {/* Buyer Customer Search Selector */}
+                                <div className="mb-4 relative">
+                                    <label className="text-xs font-semibold text-[#cea26e] mb-1 block">Select Existing Buyer (Auto-fill)</label>
+                                    <button
+                                        type="button"
+                                        onClick={() => setBuyerDropdownOpen(!buyerDropdownOpen)}
+                                        className="w-full flex items-center justify-between px-3 py-2 rounded-md border border-[#cea26e]/30 bg-background text-left text-sm h-10 hover:bg-muted/50 transition-colors"
+                                    >
+                                        <span className="text-muted-foreground flex items-center gap-2">
+                                            <Search className="h-3 w-3" /> Search saved buyers...
+                                        </span>
+                                        <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                                    </button>
+                                    {buyerDropdownOpen && (
+                                        <div className="absolute z-50 w-full mt-1 bg-card border border-border rounded-lg shadow-lg max-h-64 overflow-hidden">
+                                            <div className="p-2 border-b border-border">
+                                                <Input
+                                                    placeholder="Search by name, ID, or phone..."
+                                                    value={buyerSearch}
+                                                    onChange={(e) => setBuyerSearch(e.target.value)}
+                                                    className="h-8"
+                                                    autoFocus
+                                                />
+                                            </div>
+                                            <div className="max-h-48 overflow-y-auto">
+                                                {customers.filter(c =>
+                                                    c.name.toLowerCase().includes(buyerSearch.toLowerCase()) ||
+                                                    c.idNumber.toLowerCase().includes(buyerSearch.toLowerCase()) ||
+                                                    c.phone.includes(buyerSearch)
+                                                ).length === 0 ? (
+                                                    <p className="p-3 text-sm text-muted-foreground text-center">No buyers found — type a new name below</p>
+                                                ) : (
+                                                    customers.filter(c =>
+                                                        c.name.toLowerCase().includes(buyerSearch.toLowerCase()) ||
+                                                        c.idNumber.toLowerCase().includes(buyerSearch.toLowerCase()) ||
+                                                        c.phone.includes(buyerSearch)
+                                                    ).map(customer => (
+                                                        <button
+                                                            key={customer.id}
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setSaleForm({
+                                                                    ...saleForm,
+                                                                    buyerName: customer.name,
+                                                                    buyerNationalId: customer.idNumber,
+                                                                    buyerPhone: customer.phone,
+                                                                    buyerEmail: customer.email || '',
+                                                                    buyerAddress: customer.address || '',
+                                                                });
+                                                                if (saleFormErrors.buyerName) setSaleFormErrors({ ...saleFormErrors, buyerName: false });
+                                                                showToast(`Auto-filled details for ${customer.name}`, 'success');
+                                                                setBuyerDropdownOpen(false);
+                                                                setBuyerSearch('');
+                                                            }}
+                                                            className="w-full flex items-center justify-between p-3 hover:bg-muted/50 transition-colors border-b border-border/50 text-left"
+                                                        >
+                                                            <div>
+                                                                <p className="text-sm font-medium">{customer.name}</p>
+                                                                <p className="text-xs text-muted-foreground">{customer.idNumber} • {customer.phone}</p>
+                                                            </div>
+                                                            <div className="text-xs bg-[#cea26e]/10 text-[#cea26e] px-2 py-1 rounded">Select</div>
+                                                        </button>
+                                                    ))
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                    <p className="text-xs text-muted-foreground mt-1">If buyer not found above, fill in manually — they'll be auto-saved for future use</p>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-border pt-3">
                                     <div>
                                         <label className="text-xs text-muted-foreground mb-1 block">Name *</label>
                                         <Input
@@ -1511,6 +1736,7 @@ export default function ContractsPage() {
                                                 if (saleFormErrors.buyerName) setSaleFormErrors({ ...saleFormErrors, buyerName: false });
                                             }}
                                             className={saleFormErrors.buyerName ? 'border-destructive' : ''}
+                                            placeholder="Type new buyer name or select above"
                                         />
                                     </div>
                                     <div>
@@ -1525,7 +1751,16 @@ export default function ContractsPage() {
                                         <label className="text-xs text-muted-foreground mb-1 block">Phone</label>
                                         <Input value={saleForm.buyerPhone} onChange={(e) => setSaleForm({ ...saleForm, buyerPhone: e.target.value })} />
                                     </div>
-                                    <div className="sm:col-span-2">
+                                    <div>
+                                        <label className="text-xs text-muted-foreground mb-1 block">Email (for auto-send)</label>
+                                        <Input
+                                            type="email"
+                                            value={saleForm.buyerEmail}
+                                            onChange={(e) => setSaleForm({ ...saleForm, buyerEmail: e.target.value })}
+                                            placeholder="buyer@email.com — contract will be emailed automatically"
+                                        />
+                                    </div>
+                                    <div>
                                         <label className="text-xs text-muted-foreground mb-1 block">Address</label>
                                         <Input value={saleForm.buyerAddress} onChange={(e) => setSaleForm({ ...saleForm, buyerAddress: e.target.value })} />
                                     </div>
@@ -1590,8 +1825,30 @@ export default function ContractsPage() {
                                                             ))
                                                         }
                                                         {saleProjects.filter((p: any) => p.name.toLowerCase().includes(saleProjectSearch.toLowerCase())).length === 0 && (
-                                                            <div className="px-3 py-4 text-center text-sm text-muted-foreground">No projects found</div>
+                                                            <div className="px-3 py-2 text-center text-xs text-muted-foreground">No existing projects match</div>
                                                         )}
+                                                    </div>
+                                                    {/* Create new project inline */}
+                                                    <div className="p-2 border-t border-border bg-muted/20">
+                                                        <p className="text-xs text-muted-foreground mb-1.5 px-1">Or create a new project:</p>
+                                                        <div className="flex gap-1">
+                                                            <Input
+                                                                placeholder="New project name..."
+                                                                value={newProjectName}
+                                                                onChange={(e) => setNewProjectName(e.target.value)}
+                                                                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleCreateNewProject(); } }}
+                                                                className="h-8 text-xs flex-1"
+                                                            />
+                                                            <button
+                                                                type="button"
+                                                                onClick={handleCreateNewProject}
+                                                                disabled={!newProjectName.trim() || isCreatingProject}
+                                                                className="px-3 h-8 rounded-md bg-[#cea26e] text-white text-xs font-medium hover:bg-[#c49b63] disabled:opacity-50 transition-colors flex items-center gap-1 whitespace-nowrap"
+                                                            >
+                                                                {isCreatingProject ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
+                                                                Add
+                                                            </button>
+                                                        </div>
                                                     </div>
                                                 </div>
                                             )}
@@ -1761,23 +2018,34 @@ export default function ContractsPage() {
                                 </div>
 
                                 {/* Installments */}
-                                <div className="flex items-center gap-3 mb-3">
-                                    <label className="text-xs font-semibold text-foreground whitespace-nowrap">Number of Installments</label>
-                                    <Input
-                                        type="number"
-                                        min={1}
-                                        max={50}
-                                        value={installmentCount}
-                                        onChange={(e) => updateInstallmentCount(parseInt(e.target.value) || 1)}
-                                        className="w-24"
-                                    />
+                                <div className="flex items-center justify-between mb-3">
+                                    <label className="text-xs font-semibold text-foreground">
+                                        Payment Installments / الدفعات
+                                        <span className="ml-2 text-muted-foreground font-normal">({installments.length})</span>
+                                    </label>
+                                    <button
+                                        type="button"
+                                        onClick={addInstallment}
+                                        className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md bg-[#cea26e] text-white hover:bg-[#c49b63] transition-colors"
+                                    >
+                                        <Plus className="h-3 w-3" /> Add Installment
+                                    </button>
                                 </div>
 
                                 <div className="space-y-3">
                                     {installments.map((inst, idx) => (
                                         <div key={idx} className="border border-border rounded-md p-3 bg-background">
-                                            <div className="text-xs font-semibold text-[#cea26e] mb-2">
-                                                الدفعة {idx + 1}
+                                            <div className="flex items-center justify-between mb-2">
+                                                <span className="text-xs font-semibold text-[#cea26e]">الدفعة {idx + 1}</span>
+                                                {installments.length > 1 && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => removeInstallment(idx)}
+                                                        className="text-xs text-destructive hover:text-destructive/70 flex items-center gap-1 px-2 py-1 rounded hover:bg-destructive/10 transition-colors"
+                                                    >
+                                                        <X className="h-3 w-3" /> Remove
+                                                    </button>
+                                                )}
                                             </div>
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                                 <div>
@@ -1808,7 +2076,7 @@ export default function ContractsPage() {
                                                     />
                                                 </div>
                                                 <div>
-                                                    <label className="text-xs text-muted-foreground mb-1 block">Notes</label>
+                                                    <label className="text-xs text-muted-foreground mb-1 block">Notes / Label</label>
                                                     <Input
                                                         value={inst.notes}
                                                         onChange={(e) => updateInstallment(idx, 'notes', e.target.value)}
@@ -1819,6 +2087,13 @@ export default function ContractsPage() {
                                         </div>
                                     ))}
                                 </div>
+                                <button
+                                    type="button"
+                                    onClick={addInstallment}
+                                    className="mt-3 w-full flex items-center justify-center gap-2 py-2 text-xs font-medium rounded-md border-2 border-dashed border-[#cea26e]/40 text-[#cea26e] hover:border-[#cea26e] hover:bg-[#cea26e]/5 transition-colors"
+                                >
+                                    <Plus className="h-3.5 w-3.5" /> Add Another Installment
+                                </button>
                             </div>
 
                             {/* Construction Section */}
