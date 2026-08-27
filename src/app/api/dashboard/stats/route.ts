@@ -2,8 +2,6 @@ import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { cachedJson, errorJson } from '@/lib/api-cache';
 
-export const dynamic = 'force-dynamic';
-
 /**
  * Dashboard stats — rewritten to avoid pulling full relation arrays.
  *

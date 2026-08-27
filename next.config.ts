@@ -1,9 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   // React strict mode catches subtle effect bugs in dev.
   reactStrictMode: true,
   // Drop `console.log` in production bundles to keep the client payload small.

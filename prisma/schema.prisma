@@ -460,6 +460,9 @@ model RentalContract {
   
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
 }
 
 model SaleContract {
@@ -529,6 +532,11 @@ model SaleContract {
   // Relations
   attachments          SaleContractDocument[]
   installments         SaleContractInstallment[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([projectId])
+  @@index([buyerId])
 }
 
 model SaleContractDocument {

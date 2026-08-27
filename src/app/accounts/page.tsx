@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { DashboardLayout } from '@/components/layout';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -128,7 +128,7 @@ const expenseTypes = [
     { value: 'other_expense', label: 'Other Expense' },
 ];
 
-export default function AccountsPage() {
+function AccountsPageInner() {
     const { t, language } = useLanguage();
     const [transactions, setTransactions] = useState<Transaction[]>([]);
     const [projects, setProjects] = useState<Project[]>([]);
@@ -1173,18 +1173,30 @@ export default function AccountsPage() {
                                 </select>
                             </div>
 
-                            {/* Amount */}
+                            {/* Amount — read-only & auto-computed when type is miscellaneous */}
                             <div>
-                                <label className="text-sm font-medium mb-1.5 block">Amount (OMR) *</label>
+                                <label className="text-sm font-medium mb-1.5 flex items-center gap-1.5">
+                                    Amount (OMR) *
+                                    {formData.category === 'expense' && formData.type === 'miscellaneous' && (
+                                        <span className="text-[10px] font-normal text-amber-600 bg-amber-100 dark:bg-amber-900/30 px-1.5 py-0.5 rounded">
+                                            auto-sum
+                                        </span>
+                                    )}
+                                </label>
                                 <Input
                                     type="number"
                                     value={formData.amount}
+                                    readOnly={formData.category === 'expense' && formData.type === 'miscellaneous'}
                                     onChange={(e) => {
+                                        if (formData.type === 'miscellaneous') return; // controlled by line items
                                         setFormData({ ...formData, amount: e.target.value });
                                         if (formErrors.amount) setFormErrors({ ...formErrors, amount: false });
                                     }}
-                                    placeholder="e.g., 500"
-                                    className={formErrors.amount ? 'border-destructive' : ''}
+                                    placeholder={formData.type === 'miscellaneous' ? 'Computed from items below' : 'e.g., 500'}
+                                    className={[
+                                        formErrors.amount ? 'border-destructive' : '',
+                                        formData.type === 'miscellaneous' ? 'bg-muted cursor-not-allowed text-muted-foreground' : ''
+                                    ].join(' ')}
                                 />
                             </div>
                         </div>
@@ -1192,7 +1204,13 @@ export default function AccountsPage() {
                         {/* Project Selector - Searchable (NOT shown for rent_payment since auto-populated) */}
                         {!(formData.category === 'income' && formData.type === 'rent_payment') && (
                             <div className="relative">
-                                <label className="text-sm font-medium mb-1.5 block">Project *</label>
+                                <label className="text-sm font-medium mb-1.5 block">
+                                    Project
+                                    {formData.type === 'miscellaneous'
+                                        ? <span className="text-muted-foreground font-normal"> (Optional)</span>
+                                        : ' *'
+                                    }
+                                </label>
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -2120,13 +2138,51 @@ export default function AccountsPage() {
                                         )}
                                     </div>
 
-                                    {/* Description */}
-                                    {selectedTransaction.description && (
-                                        <div className="p-4 rounded-lg bg-muted/30">
-                                            <p className="text-xs text-muted-foreground mb-1">Description</p>
-                                            <p className="text-sm">{selectedTransaction.description}</p>
-                                        </div>
-                                    )}
+                                    {/* Description / Miscellaneous Breakdown */}
+                                    {selectedTransaction.description && (() => {
+                                        const isMisc = selectedTransaction.type === 'miscellaneous';
+                                        // Parse "Misc: label (OMR x.xxx), label (OMR y.yyy)" out of description
+                                        const miscMatch = selectedTransaction.description.match(/Misc:\s*(.+?)(?:\s*\|.*)?$/);
+                                        const miscItems = isMisc && miscMatch
+                                            ? miscMatch[1].split(',').map(s => {
+                                                const m = s.trim().match(/^(.+?)\s*\(OMR\s*([\d.]+)\)$/);
+                                                return m ? { label: m[1].trim(), amount: parseFloat(m[2]) } : null;
+                                            }).filter(Boolean) as { label: string; amount: number }[]
+                                            : [];
+                                        const notes = selectedTransaction.description
+                                            .replace(/\s*\|\s*Misc:.*$/, '')
+                                            .replace(/^Misc:.*$/, '')
+                                            .trim();
+
+                                        return (
+                                            <div className="p-4 rounded-lg bg-muted/30 space-y-2">
+                                                <p className="text-xs text-muted-foreground">Description</p>
+                                                {notes && <p className="text-sm">{notes}</p>}
+                                                {miscItems.length > 0 && (
+                                                    <div className="space-y-1.5 mt-1">
+                                                        <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                                                            Miscellaneous / Incidental Items
+                                                        </p>
+                                                        {miscItems.map((item, idx) => (
+                                                            <div key={idx} className="flex items-center justify-between text-sm bg-amber-50/60 dark:bg-amber-900/10 border border-amber-200/40 rounded px-3 py-1.5">
+                                                                <span className="text-foreground">{item.label}</span>
+                                                                <span className="font-medium tabular-nums text-amber-800 dark:text-amber-400">
+                                                                    OMR {item.amount.toFixed(3)}
+                                                                </span>
+                                                            </div>
+                                                        ))}
+                                                        <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground px-3 pt-1 border-t border-border">
+                                                            <span>Total</span>
+                                                            <span className="tabular-nums">
+                                                                OMR {miscItems.reduce((s, i) => s + i.amount, 0).toFixed(3)}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })()}
+
 
                                     {/* Receipt Image */}
                                     {selectedTransaction.receiptImage && (
@@ -2598,5 +2654,16 @@ export default function AccountsPage() {
                 )
             }
         </DashboardLayout >
+    );
+}
+export default function AccountsPage() {
+    return (
+        <Suspense fallback={
+            <div className="flex items-center justify-center min-h-screen">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#cea26e]" />
+            </div>
+        }>
+            <AccountsPageInner />
+        </Suspense>
     );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { DashboardLayout } from '@/components/layout';
 import { Button } from '@/components/ui/button';
@@ -117,7 +117,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     );
 }
 
-export default function ContractViewPage() {
+function ContractViewContent() {
     const { id } = useParams<{ id: string }>();
     const searchParams = useSearchParams();
     const type = (searchParams.get('type') as 'rental' | 'sale') || 'rental';
@@ -343,5 +343,13 @@ export default function ContractViewPage() {
                 </div>
             </div>
         </DashboardLayout>
+    );
+}
+
+export default function ContractViewPage() {
+    return (
+        <Suspense>
+            <ContractViewContent />
+        </Suspense>
     );
 }

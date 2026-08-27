@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Loader2, CheckCircle, AlertCircle, Eye, EyeOff, Building2, ArrowLeft } from 'lucide-react';
@@ -16,7 +16,7 @@ function strengthScore(pw: string) {
   return s;
 }
 
-export default function ResetPasswordPage() {
+function ResetPasswordContent() {
   const { language } = useLanguage();
   const isAr = language === 'ar';
   const searchParams = useSearchParams();
@@ -195,3 +195,10 @@ export default function ResetPasswordPage() {
   );
 }
 
+export default function ResetPasswordPage() {
+    return (
+        <Suspense>
+            <ResetPasswordContent />
+        </Suspense>
+    );
+}

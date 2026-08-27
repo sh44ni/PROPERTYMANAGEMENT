@@ -17,33 +17,41 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 
 const translations: Record<Language, Translations> = { en, ar };
 
-export function LanguageProvider({ children }: { children: React.ReactNode }) {
-    const [language, setLanguageState] = useState<Language>('en');
-    const [mounted, setMounted] = useState(false);
+/**
+ * Read the saved language from localStorage without triggering SSR errors.
+ * Returns 'en' on the server (no localStorage) so the first paint is always LTR.
+ */
+function getSavedLanguage(): Language {
+    if (typeof window === 'undefined') return 'en';
+    const saved = localStorage.getItem('telal-language') as Language | null;
+    return saved === 'en' || saved === 'ar' ? saved : 'en';
+}
 
-    // Load saved language on mount
+export function LanguageProvider({ children }: { children: React.ReactNode }) {
+    // Default to 'en' so the first render is always valid — avoids the
+    // "return null until mounted" pattern that was blanking the entire page on load.
+    const [language, setLanguageState] = useState<Language>('en');
+
+    // After hydration, correct the language from localStorage if needed.
     useEffect(() => {
-        const saved = localStorage.getItem('telal-language') as Language;
-        if (saved && (saved === 'en' || saved === 'ar')) {
+        const saved = getSavedLanguage();
+        if (saved !== language) {
             setLanguageState(saved);
         }
-        setMounted(true);
-    }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []); // run once on mount
 
-    // Update HTML attributes when language changes
+    // Sync HTML attributes whenever language changes.
     useEffect(() => {
-        if (!mounted) return;
-
         document.documentElement.lang = language;
         document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
 
-        // Add/remove RTL class for Tailwind
         if (language === 'ar') {
             document.documentElement.classList.add('rtl');
         } else {
             document.documentElement.classList.remove('rtl');
         }
-    }, [language, mounted]);
+    }, [language]);
 
     const setLanguage = useCallback((lang: Language) => {
         setLanguageState(lang);
@@ -56,11 +64,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         t: translations[language],
         isRTL: language === 'ar',
     };
-
-    // Prevent flash of wrong language
-    if (!mounted) {
-        return null;
-    }
 
     return (
         <LanguageContext.Provider value={value}>

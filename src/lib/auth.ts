@@ -3,6 +3,14 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 
+const NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET;
+if (!NEXTAUTH_SECRET) {
+  throw new Error(
+    'NEXTAUTH_SECRET environment variable is not set. ' +
+    'Add it to your .env file before starting the server.'
+  );
+}
+
 type AppUser = {
   id: string;
   name: string;
@@ -72,5 +80,5 @@ export const authOptions: NextAuthOptions = {
       return session;
     },
   },
-  secret: process.env.NEXTAUTH_SECRET || 'telal-super-secret-key-change-in-production',
+  secret: NEXTAUTH_SECRET,
 };

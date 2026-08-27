@@ -2,6 +2,14 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 
+const NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET;
+if (!NEXTAUTH_SECRET) {
+  throw new Error(
+    'NEXTAUTH_SECRET environment variable is not set. ' +
+    'Add it to your .env file before starting the server.'
+  );
+}
+
 const publicRoutes = [
   '/login',
   '/forgot-password',
@@ -26,7 +34,7 @@ export async function middleware(request: NextRequest) {
 
   const token = await getToken({
     req: request,
-    secret: process.env.NEXTAUTH_SECRET || 'telal-super-secret-key-change-in-production',
+    secret: NEXTAUTH_SECRET,
   });
 
   if (!token) {

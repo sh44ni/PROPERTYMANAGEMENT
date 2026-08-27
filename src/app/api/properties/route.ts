@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { cachedJson, errorJson } from '@/lib/api-cache';
+import { cachedJson, json, errorJson } from '@/lib/api-cache';
 
 // GET /api/properties - Get all properties
 export async function GET(request: NextRequest) {
@@ -95,10 +95,7 @@ export async function POST(request: NextRequest) {
         const body = await request.json();
 
         if (!body.title || !body.type) {
-            return NextResponse.json(
-                { error: 'Property title and type are required' },
-                { status: 400 }
-            );
+            return errorJson('Property title and type are required', 400);
         }
 
         const property = await prisma.property.create({
@@ -128,10 +125,10 @@ export async function POST(request: NextRequest) {
             }
         });
 
-        return NextResponse.json({ data: property }, { status: 201 });
+        return json({ data: property }, 201);
     } catch (error) {
         console.error('Error creating property:', error);
-        return NextResponse.json({ error: 'Failed to create property' }, { status: 500 });
+        return errorJson('Failed to create property');
     }
 }
 
@@ -142,7 +139,7 @@ export async function PUT(request: NextRequest) {
         const body = await request.json();
 
         if (!body.id) {
-            return NextResponse.json({ error: 'Property ID is required' }, { status: 400 });
+            return errorJson('Property ID is required', 400);
         }
 
         const property = await prisma.property.update({
@@ -172,10 +169,10 @@ export async function PUT(request: NextRequest) {
             }
         });
 
-        return NextResponse.json({ data: property });
+        return json({ data: property });
     } catch (error) {
         console.error('Error updating property:', error);
-        return NextResponse.json({ error: 'Failed to update property' }, { status: 500 });
+        return errorJson('Failed to update property');
     }
 }
 
@@ -187,19 +184,27 @@ export async function DELETE(request: NextRequest) {
         const id = searchParams.get('id');
 
         if (!id) {
-            return NextResponse.json({ error: 'Property ID is required' }, { status: 400 });
+            return errorJson('Property ID is required', 400);
         }
 
-        const property = await prisma.property.findUnique({ where: { id } });
-        if (!property) {
-            return NextResponse.json({ error: 'Property not found' }, { status: 404 });
+        // Catch P2025 (record not found) instead of a separate findUnique round-trip.
+        try {
+            await prisma.property.delete({ where: { id } });
+        } catch (err: unknown) {
+            if (
+                typeof err === 'object' &&
+                err !== null &&
+                'code' in err &&
+                (err as { code: string }).code === 'P2025'
+            ) {
+                return errorJson('Property not found', 404);
+            }
+            throw err;
         }
 
-        await prisma.property.delete({ where: { id } });
-
-        return NextResponse.json({ success: true });
+        return json({ success: true });
     } catch (error) {
         console.error('Error deleting property:', error);
-        return NextResponse.json({ error: 'Failed to delete property' }, { status: 500 });
+        return errorJson('Failed to delete property');
     }
 }

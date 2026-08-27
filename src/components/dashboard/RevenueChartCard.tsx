@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
     AreaChart,
     Area,
@@ -22,16 +22,6 @@ import { Button } from '@/components/ui/button';
 import { ChevronDown } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
 
-const chartData = [
-    { month: 'Aug', monthAr: 'أغسطس', revenue: 32000, expenses: 2100 },
-    { month: 'Sep', monthAr: 'سبتمبر', revenue: 34500, expenses: 2300 },
-    { month: 'Oct', monthAr: 'أكتوبر', revenue: 36000, expenses: 2800 },
-    { month: 'Nov', monthAr: 'نوفمبر', revenue: 35200, expenses: 2200 },
-    { month: 'Dec', monthAr: 'ديسمبر', revenue: 37500, expenses: 2600 },
-    { month: 'Jan', monthAr: 'يناير', revenue: 38000, expenses: 2400 },
-];
-
-
 interface ChartDataPoint {
     month: string;
     monthAr: string;
@@ -39,11 +29,54 @@ interface ChartDataPoint {
     expenses: number;
 }
 
+interface CustomTooltipProps {
+    active?: boolean;
+    payload?: ReadonlyArray<{
+        readonly value: number;
+        readonly dataKey: string;
+        readonly color: string;
+    }>;
+    label?: string;
+    language: string;
+    currencyLabel: string;
+}
+
+// Hoisted outside the component so Recharts never gets a new reference on re-render,
+// which previously caused the tooltip to unmount/remount and produce visible jank.
+function CustomTooltip({ active, payload, label, language, currencyLabel }: CustomTooltipProps) {
+    if (active && payload && payload.length) {
+        return (
+            <div className="bg-card border border-border rounded-lg p-3 shadow-lg">
+                <p className="text-sm font-medium text-foreground mb-2">{label}</p>
+                {payload.map((entry, index) => (
+                    <div key={index} className="flex items-center gap-2 text-sm">
+                        <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: entry.color }}
+                        />
+                        <span className="text-muted-foreground">
+                            {entry.dataKey === 'revenue'
+                                ? (language === 'ar' ? 'الإيرادات' : 'Revenue')
+                                : (language === 'ar' ? 'المصروفات' : 'Expenses')
+                            }:
+                        </span>
+                        <span className="font-medium text-foreground">
+                            {(entry.value / 1000).toFixed(1)}K {currencyLabel}
+                        </span>
+                    </div>
+                ))}
+            </div>
+        );
+    }
+    return null;
+}
+
 interface RevenueChartCardProps {
+    /** Real data from the API. Shows an empty state when not provided. */
     data?: ChartDataPoint[];
 }
 
-export function RevenueChartCard({ data = chartData }: RevenueChartCardProps) {
+export function RevenueChartCard({ data = [] }: RevenueChartCardProps) {
     const { language, t } = useLanguage();
     const [timeframe, setTimeframe] = useState('6m');
 
@@ -56,54 +89,24 @@ export function RevenueChartCard({ data = chartData }: RevenueChartCardProps) {
     const selectedTimeframe = timeframes.find((tf) => tf.value === timeframe);
     const currencyLabel = language === 'ar' ? 'ر.ع' : 'OMR';
 
-    const formatYAxis = (value: number) => {
-        return `${(value / 1000).toFixed(0)}K`;
-    };
+    const formatYAxis = (value: number) => `${(value / 1000).toFixed(0)}K`;
 
-    // Transform data for current language
-    const displayData = data.map(d => ({
-        ...d,
-        displayMonth: language === 'ar' ? d.monthAr : d.month,
-    }));
+    // Re-derive display data only when the source data or language changes.
+    const displayData = useMemo(
+        () => data.map(d => ({
+            ...d,
+            displayMonth: language === 'ar' ? d.monthAr : d.month,
+        })),
+        [data, language],
+    );
 
-    interface CustomTooltipProps {
-        active?: boolean;
-        payload?: Array<{
-            value: number;
-            dataKey: string;
-            color: string;
-        }>;
-        label?: string;
-    }
-
-    const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
-        if (active && payload && payload.length) {
-            const dataPoint = displayData.find(d => d.displayMonth === label);
-            return (
-                <div className="bg-card border border-border rounded-lg p-3 shadow-lg">
-                    <p className="text-sm font-medium text-foreground mb-2">{label}</p>
-                    {payload.map((entry, index) => (
-                        <div key={index} className="flex items-center gap-2 text-sm">
-                            <span
-                                className="h-2 w-2 rounded-full"
-                                style={{ backgroundColor: entry.color }}
-                            />
-                            <span className="text-muted-foreground">
-                                {entry.dataKey === 'revenue'
-                                    ? (language === 'ar' ? 'الإيرادات' : 'Revenue')
-                                    : (language === 'ar' ? 'المصروفات' : 'Expenses')
-                                }:
-                            </span>
-                            <span className="font-medium text-foreground">
-                                {(entry.value / 1000).toFixed(1)}K {currencyLabel}
-                            </span>
-                        </div>
-                    ))}
-                </div>
-            );
-        }
-        return null;
-    };
+    // Stable tooltip content element — built once per language/currency change.
+    // We pass a pre-bound element (not a function) which is what Recharts expects
+    // for its `content` prop and avoids re-mounting on every parent render.
+    const tooltipContent = useMemo(
+        () => <CustomTooltip language={language} currencyLabel={currencyLabel} />,
+        [language, currencyLabel],
+    );
 
     return (
         <Card className="p-5 shadow-sm border-0">
@@ -133,70 +136,76 @@ export function RevenueChartCard({ data = chartData }: RevenueChartCardProps) {
                 </DropdownMenu>
             </div>
 
-            {/* Chart */}
-            <div className="h-[280px]">
-                <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart
-                        data={displayData}
-                        margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
-                    >
-                        <defs>
-                            <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#cea26e" stopOpacity={0.3} />
-                                <stop offset="95%" stopColor="#cea26e" stopOpacity={0} />
-                            </linearGradient>
-                            <linearGradient id="colorExpenses" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="5%" stopColor="#6b7280" stopOpacity={0.3} />
-                                <stop offset="95%" stopColor="#6b7280" stopOpacity={0} />
-                            </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
-                        <XAxis
-                            dataKey="displayMonth"
-                            axisLine={false}
-                            tickLine={false}
-                            tick={{ fontSize: 12, fill: '#6b7280' }}
-                        />
-                        <YAxis
-                            axisLine={false}
-                            tickLine={false}
-                            tick={{ fontSize: 12, fill: '#6b7280' }}
-                            tickFormatter={formatYAxis}
-                        />
-                        <Tooltip content={<CustomTooltip />} />
-                        <Legend
-                            verticalAlign="bottom"
-                            height={36}
-                            iconType="circle"
-                            iconSize={8}
-                            formatter={(value: string) => (
-                                <span className="text-sm text-muted-foreground ml-1">
-                                    {value === 'revenue'
-                                        ? (language === 'ar' ? 'الإيرادات' : 'Revenue')
-                                        : (language === 'ar' ? 'المصروفات' : 'Expenses')
-                                    }
-                                </span>
-                            )}
-                        />
-                        <Area
-                            type="monotone"
-                            dataKey="revenue"
-                            stroke="#cea26e"
-                            strokeWidth={2}
-                            fillOpacity={1}
-                            fill="url(#colorRevenue)"
-                        />
-                        <Area
-                            type="monotone"
-                            dataKey="expenses"
-                            stroke="#6b7280"
-                            strokeWidth={2}
-                            fillOpacity={1}
-                            fill="url(#colorExpenses)"
-                        />
-                    </AreaChart>
-                </ResponsiveContainer>
-            </div>
+            {/* Chart — show empty state instead of stale/fake data */}
+            {displayData.length === 0 ? (
+                <div className="h-[280px] flex items-center justify-center text-muted-foreground text-sm">
+                    {language === 'ar' ? 'لا توجد بيانات متاحة' : 'No data available'}
+                </div>
+            ) : (
+                <div className="h-[280px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart
+                            data={displayData}
+                            margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
+                        >
+                            <defs>
+                                <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="5%" stopColor="#cea26e" stopOpacity={0.3} />
+                                    <stop offset="95%" stopColor="#cea26e" stopOpacity={0} />
+                                </linearGradient>
+                                <linearGradient id="colorExpenses" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="5%" stopColor="#6b7280" stopOpacity={0.3} />
+                                    <stop offset="95%" stopColor="#6b7280" stopOpacity={0} />
+                                </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
+                            <XAxis
+                                dataKey="displayMonth"
+                                axisLine={false}
+                                tickLine={false}
+                                tick={{ fontSize: 12, fill: '#6b7280' }}
+                            />
+                            <YAxis
+                                axisLine={false}
+                                tickLine={false}
+                                tick={{ fontSize: 12, fill: '#6b7280' }}
+                                tickFormatter={formatYAxis}
+                            />
+                            <Tooltip content={tooltipContent} />
+                            <Legend
+                                verticalAlign="bottom"
+                                height={36}
+                                iconType="circle"
+                                iconSize={8}
+                                formatter={(value: string) => (
+                                    <span className="text-sm text-muted-foreground ml-1">
+                                        {value === 'revenue'
+                                            ? (language === 'ar' ? 'الإيرادات' : 'Revenue')
+                                            : (language === 'ar' ? 'المصروفات' : 'Expenses')
+                                        }
+                                    </span>
+                                )}
+                            />
+                            <Area
+                                type="monotone"
+                                dataKey="revenue"
+                                stroke="#cea26e"
+                                strokeWidth={2}
+                                fillOpacity={1}
+                                fill="url(#colorRevenue)"
+                            />
+                            <Area
+                                type="monotone"
+                                dataKey="expenses"
+                                stroke="#6b7280"
+                                strokeWidth={2}
+                                fillOpacity={1}
+                                fill="url(#colorExpenses)"
+                            />
+                        </AreaChart>
+                    </ResponsiveContainer>
+                </div>
+            )}
         </Card>
     );
 }

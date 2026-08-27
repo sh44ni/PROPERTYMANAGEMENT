@@ -32,8 +32,24 @@ interface DashboardPayload {
     overdueCount: number;
   };
   chartData: Array<{ month: string; monthAr: string; revenue: number; expenses: number }>;
-  overdueRentals: Array<any>;
-  availableProperties: Array<any>;
+  overdueRentals: Array<{
+    id: string;
+    monthlyRent: number;
+    paidUntil: string | null;
+    customer: { id: string; name: string; phone: string } | null;
+    property: { id: string; title: string } | null;
+  }>;
+  availableProperties: Array<{
+    id: string;
+    title: string;
+    type: string;
+    area: string | null;
+    location: string | null;
+    price: number;
+    bedrooms: number | null;
+    images: string[];
+    project: { id: string; name: string } | null;
+  }>;
 }
 
 export default function Dashboard() {

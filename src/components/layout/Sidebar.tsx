@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import Image from 'next/image';
 import { useSession, signOut } from 'next-auth/react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useMemo } from 'react';
 import {
   LayoutDashboard,
   Building2,
@@ -21,39 +22,33 @@ import {
   Home,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { clearCache } from '@/hooks/useApi';
+import { getInitials } from '@/lib/utils';
 
 export function Sidebar() {
   const pathname = usePathname();
   const { data: session } = useSession();
   const { t, isRTL } = useLanguage();
 
-  const navItems = [
+  // Memoised — re-derives only when translations change (i.e. language switch).
+  const navItems = useMemo(() => [
     { icon: LayoutDashboard, label: t.nav.dashboard, href: '/' },
-    { icon: Home, label: t.nav.properties, href: '/properties' },
-    { icon: Key, label: t.nav.rentals, href: '/rentals' },
-    { icon: Landmark, label: t.nav.accounts, href: '/accounts' },
-    { icon: FileText, label: t.nav.statements, href: '/statements' },
-    { icon: ScrollText, label: t.nav.contracts, href: '/contracts' },
-    { icon: BarChart2, label: t.nav.reports, href: '/reports' },
-    { icon: Users, label: t.nav.customers, href: '/customers' },
-    { icon: Building2, label: t.nav.owners, href: '/owners' },
-    { icon: FolderKanban, label: t.nav.projects, href: '/projects' },
-    { icon: FolderOpen, label: t.nav.documents, href: '/documents' },
-    { icon: Settings, label: t.nav.settings, href: '/settings' },
-  ];
-
-  // Get user initials
-  const getInitials = (name?: string | null) => {
-    if (!name) return 'U';
-    return name
-      .split(' ')
-      .map(n => n[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
-  };
+    { icon: Home,            label: t.nav.properties, href: '/properties' },
+    { icon: Key,             label: t.nav.rentals,    href: '/rentals' },
+    { icon: Landmark,        label: t.nav.accounts,   href: '/accounts' },
+    { icon: FileText,        label: t.nav.statements, href: '/statements' },
+    { icon: ScrollText,      label: t.nav.contracts,  href: '/contracts' },
+    { icon: BarChart2,       label: t.nav.reports,    href: '/reports' },
+    { icon: Users,           label: t.nav.customers,  href: '/customers' },
+    { icon: Building2,       label: t.nav.owners,     href: '/owners' },
+    { icon: FolderKanban,    label: t.nav.projects,   href: '/projects' },
+    { icon: FolderOpen,      label: t.nav.documents,  href: '/documents' },
+    { icon: Settings,        label: t.nav.settings,   href: '/settings' },
+  ], [t]);
 
   const handleLogout = () => {
+    // Clear the in-memory SWR cache so stale data doesn't bleed into the next session.
+    clearCache();
     signOut({ callbackUrl: '/login' });
   };
 

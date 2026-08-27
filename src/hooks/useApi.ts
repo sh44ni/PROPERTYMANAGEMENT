@@ -218,3 +218,13 @@ export function prefetch(key: string) {
     if (existing && Date.now() - existing.updatedAt < 15_000) return;
     fetchAndCache(key, defaultFetcher).catch(() => {});
 }
+
+/**
+ * Wipe the entire in-memory cache, inflight requests, and listeners.
+ * Call this on signOut so stale data from one user never leaks to the next.
+ */
+export function clearCache() {
+    cache.clear();
+    inflight.clear();
+    listeners.clear();
+}
