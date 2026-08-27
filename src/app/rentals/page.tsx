@@ -129,6 +129,8 @@ export default function RentalsPage() {
 
     // Sending reminder state
     const [sendingReminder, setSendingReminder] = useState<string | null>(null);
+    // Marking paid state
+    const [markingPaid, setMarkingPaid] = useState<string | null>(null);
 
     // Fetch all data from APIs
     const fetchData = async () => {
@@ -463,6 +465,49 @@ export default function RentalsPage() {
             showToast('error', error.message || 'Failed to delete rental');
         } finally {
             setIsSubmitting(false);
+        }
+    };
+
+    const handleMarkPaid = async (rental: Rental, e: React.MouseEvent) => {
+        e.stopPropagation();
+        setMarkingPaid(rental.id);
+        try {
+            // Set paidUntil to end of current month
+            const paidUntil = new Date();
+            paidUntil.setMonth(paidUntil.getMonth() + 1, 0); // last day of current month
+            const res = await fetch('/api/rentals', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: rental.id, paidUntil: paidUntil.toISOString().split('T')[0] }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to update');
+            showToast('success', 'Marked as paid');
+            fetchData();
+        } catch (err: any) {
+            showToast('error', err.message || 'Failed to mark as paid');
+        } finally {
+            setMarkingPaid(null);
+        }
+    };
+
+    const handleMarkUnpaid = async (rental: Rental, e: React.MouseEvent) => {
+        e.stopPropagation();
+        setMarkingPaid(rental.id);
+        try {
+            const res = await fetch('/api/rentals', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: rental.id, paidUntil: null }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Failed to update');
+            showToast('success', 'Marked as unpaid');
+            fetchData();
+        } catch (err: any) {
+            showToast('error', err.message || 'Failed to update');
+        } finally {
+            setMarkingPaid(null);
         }
     };
 
@@ -895,7 +940,7 @@ export default function RentalsPage() {
                                 </div>
 
                                 {/* Quick Actions - Always Visible */}
-                                <div className="flex gap-2">
+                                <div className="flex gap-2 flex-wrap">
                                     <Button
                                         size="sm"
                                         variant="outline"
@@ -912,6 +957,37 @@ export default function RentalsPage() {
                                     >
                                         <Pencil className="h-3 w-3" />
                                     </Button>
+                                    {/* Mark Paid / Mark Unpaid toggle */}
+                                    {rental.paymentStatus !== 'paid' ? (
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            className="text-green-600 border-green-300 hover:bg-green-50 dark:hover:bg-green-950/30 font-semibold"
+                                            disabled={markingPaid === rental.id}
+                                            onClick={(e) => handleMarkPaid(rental, e)}
+                                            title="Mark rent as paid for this month"
+                                        >
+                                            {markingPaid === rental.id ? (
+                                                <Loader2 className="h-3 w-3 animate-spin" />
+                                            ) : (
+                                                <CheckCircle className="h-3 w-3 mr-1" />
+                                            )}
+                                            Paid
+                                        </Button>
+                                    ) : (
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            className="text-yellow-600 border-yellow-300 hover:bg-yellow-50 dark:hover:bg-yellow-950/30 text-xs"
+                                            disabled={markingPaid === rental.id}
+                                            onClick={(e) => handleMarkUnpaid(rental, e)}
+                                            title="Mark rent as unpaid"
+                                        >
+                                            {markingPaid === rental.id ? (
+                                                <Loader2 className="h-3 w-3 animate-spin" />
+                                            ) : 'Unpaid'}
+                                        </Button>
+                                    )}
                                     {(rental.paymentStatus === 'unpaid' || rental.paymentStatus === 'overdue') && (
                                         <Button
                                             size="sm"

@@ -87,6 +87,8 @@ interface Property {
     name: string;
     projectId?: string;
     ownerId?: string;
+    landNumber?: string | null;
+    unitNumber?: string | null;
 }
 
 interface Customer {
@@ -191,7 +193,6 @@ export default function AccountsPage() {
     const [ownerSearch, setOwnerSearch] = useState('');
 
     // New project inline creation
-    const [newProjectName, setNewProjectName] = useState('');
     const [isCreatingProject, setIsCreatingProject] = useState(false);
 
     // Miscellaneous expense line items
@@ -455,11 +456,11 @@ export default function AccountsPage() {
         });
         setFormErrors({});
         setMiscExpenses([{ label: '', amount: '' }]);
-        setNewProjectName('');
+        setProjectSearch('');
     };
 
     const handleCreateNewProject = async () => {
-        const name = newProjectName.trim();
+        const name = projectSearch.trim();
         if (!name) return;
         // Dedup check
         const existing = projects.find(p => p.name.trim().toLowerCase() === name.toLowerCase());
@@ -467,7 +468,6 @@ export default function AccountsPage() {
             setFormData(prev => ({ ...prev, projectId: existing.id, propertyId: '' }));
             setProjectDropdownOpen(false);
             setProjectSearch('');
-            setNewProjectName('');
             if (formErrors.projectId) setFormErrors(e => ({ ...e, projectId: false }));
             showToast('info', `Project "${existing.name}" already exists — selected it`);
             return;
@@ -486,7 +486,6 @@ export default function AccountsPage() {
             setFormData(prev => ({ ...prev, projectId: created.id, propertyId: '' }));
             setProjectDropdownOpen(false);
             setProjectSearch('');
-            setNewProjectName('');
             if (formErrors.projectId) setFormErrors(e => ({ ...e, projectId: false }));
             showToast('success', `Project "${name}" created and selected`);
         } catch {
@@ -1214,15 +1213,21 @@ export default function AccountsPage() {
                                 {formErrors.projectId && <p className="text-xs text-destructive mt-1">Project is required</p>}
                                 {projectDropdownOpen && (
                                     <div className="absolute z-50 w-full mt-1 bg-card border border-border rounded-lg shadow-xl overflow-hidden">
-                                        {/* Search Input */}
+                                        {/* Search / Create Input */}
                                         <div className="p-2 border-b border-border">
                                             <div className="relative">
                                                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                                 <input
                                                     type="text"
-                                                    placeholder="Search projects..."
+                                                    placeholder="Search or type a new project name..."
                                                     value={projectSearch}
                                                     onChange={(e) => setProjectSearch(e.target.value)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter' && projects.filter(p => p.name.toLowerCase().includes(projectSearch.toLowerCase())).length === 0 && projectSearch.trim()) {
+                                                            e.preventDefault();
+                                                            handleCreateNewProject();
+                                                        }
+                                                    }}
                                                     className="w-full pl-9 pr-3 py-2.5 text-sm rounded-md border border-border bg-background focus:outline-none focus:ring-2 focus:ring-[#cea26e]/50"
                                                     autoFocus
                                                     onClick={(e) => e.stopPropagation()}
@@ -1231,57 +1236,62 @@ export default function AccountsPage() {
                                         </div>
                                         {/* Options */}
                                         <div className="max-h-60 overflow-y-auto">
-                                            {projects
-                                                .filter(p => p.name.toLowerCase().includes(projectSearch.toLowerCase()))
-                                                .map(project => (
-                                                    <button
-                                                        key={project.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setFormData({ ...formData, projectId: project.id, propertyId: '' });
-                                                            setProjectDropdownOpen(false);
-                                                            setProjectSearch('');
-                                                            if (formErrors.projectId) setFormErrors({ ...formErrors, projectId: false });
-                                                        }}
-                                                        className={`w-full flex items-center gap-3 p-3.5 hover:bg-muted/50 transition-colors text-left border-b border-border/50 last:border-0 ${formData.projectId === project.id ? 'bg-[#cea26e]/10' : ''
-                                                            }`}
-                                                    >
-                                                        <Building className="h-5 w-5 text-[#cea26e] shrink-0" />
-                                                        <span className="text-sm font-medium">{project.name}</span>
-                                                        {formData.projectId === project.id && (
-                                                            <CheckCircle className="h-4 w-4 text-[#cea26e] ml-auto" />
-                                                        )}
-                                                    </button>
-                                                ))}
-                                            {projects.filter(p => p.name.toLowerCase().includes(projectSearch.toLowerCase())).length === 0 && (
-                                                <div className="p-2 text-center text-xs text-muted-foreground">
-                                                    No existing projects match
+                                            {projects.filter(p => p.name.toLowerCase().includes(projectSearch.toLowerCase())).length === 0 ? (
+                                                <div className="p-3">
+                                                    {projectSearch.trim() ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={handleCreateNewProject}
+                                                            disabled={isCreatingProject}
+                                                            className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg bg-[#cea26e]/10 hover:bg-[#cea26e]/20 text-[#cea26e] font-medium text-sm transition-colors disabled:opacity-50"
+                                                        >
+                                                            {isCreatingProject ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
+                                                            Create &ldquo;{projectSearch.trim()}&rdquo;
+                                                        </button>
+                                                    ) : (
+                                                        <p className="text-center text-xs text-muted-foreground py-2">No projects found</p>
+                                                    )}
                                                 </div>
+                                            ) : (
+                                                <>
+                                                    {projects
+                                                        .filter(p => p.name.toLowerCase().includes(projectSearch.toLowerCase()))
+                                                        .map(project => (
+                                                            <button
+                                                                key={project.id}
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setFormData({ ...formData, projectId: project.id, propertyId: '' });
+                                                                    setProjectDropdownOpen(false);
+                                                                    setProjectSearch('');
+                                                                    if (formErrors.projectId) setFormErrors({ ...formErrors, projectId: false });
+                                                                }}
+                                                                className={`w-full flex items-center gap-3 p-3.5 hover:bg-muted/50 transition-colors text-left border-b border-border/50 last:border-0 ${formData.projectId === project.id ? 'bg-[#cea26e]/10' : ''
+                                                                    }`}
+                                                            >
+                                                                <Building className="h-5 w-5 text-[#cea26e] shrink-0" />
+                                                                <span className="text-sm font-medium">{project.name}</span>
+                                                                {formData.projectId === project.id && (
+                                                                    <CheckCircle className="h-4 w-4 text-[#cea26e] ml-auto" />
+                                                                )}
+                                                            </button>
+                                                        ))}
+                                                    {/* Create new option at bottom when searching */}
+                                                    {projectSearch.trim() && (
+                                                        <div className="p-2 border-t border-border">
+                                                            <button
+                                                                type="button"
+                                                                onClick={handleCreateNewProject}
+                                                                disabled={isCreatingProject}
+                                                                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-[#cea26e]/10 text-[#cea26e] text-sm transition-colors disabled:opacity-50"
+                                                            >
+                                                                {isCreatingProject ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
+                                                                Create &ldquo;{projectSearch.trim()}&rdquo;
+                                                            </button>
+                                                        </div>
+                                                    )}
+                                                </>
                                             )}
-                                        </div>
-                                        {/* Create new project inline */}
-                                        <div className="p-2 border-t border-border bg-muted/20">
-                                            <p className="text-xs text-muted-foreground mb-1.5 px-1">Or create a new project:</p>
-                                            <div className="flex gap-1">
-                                                <input
-                                                    type="text"
-                                                    placeholder="New project name..."
-                                                    value={newProjectName}
-                                                    onChange={(e) => setNewProjectName(e.target.value)}
-                                                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleCreateNewProject(); } }}
-                                                    onClick={(e) => e.stopPropagation()}
-                                                    className="flex-1 h-8 px-2 text-xs rounded-md border border-border bg-background focus:outline-none focus:ring-2 focus:ring-[#cea26e]/50"
-                                                />
-                                                <button
-                                                    type="button"
-                                                    onClick={handleCreateNewProject}
-                                                    disabled={!newProjectName.trim() || isCreatingProject}
-                                                    className="px-3 h-8 rounded-md bg-[#cea26e] text-white text-xs font-medium hover:bg-[#c49b63] disabled:opacity-50 transition-colors flex items-center gap-1 whitespace-nowrap"
-                                                >
-                                                    {isCreatingProject ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
-                                                    Add
-                                                </button>
-                                            </div>
                                         </div>
                                     </div>
                                 )}

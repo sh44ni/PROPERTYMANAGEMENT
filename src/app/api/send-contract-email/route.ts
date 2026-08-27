@@ -17,8 +17,14 @@ function generateContractEmail(params: {
     contractNumber: string;
     subtypeLabel: string;
     totalPrice: number;
+    isRental?: boolean;
 }): string {
-    const { buyerName, contractNumber, subtypeLabel, totalPrice } = params;
+    const { buyerName, contractNumber, subtypeLabel, totalPrice, isRental } = params;
+    const title = isRental ? 'عقد إيجار' : `عقد ${subtypeLabel}`;
+    const priceLabel = isRental ? 'الإيجار الشهري' : 'المبلغ الإجمالي';
+    const bodyText = isRental
+        ? 'يسعدنا إرسال نسخة من عقد الإيجار الخاص بك مرفقًا بهذا البريد الإلكتروني.'
+        : 'يسعدنا إرسال نسخة من عقد البيع الخاص بك مرفقًا بهذا البريد الإلكتروني.';
 
     return `
 <!DOCTYPE html>
@@ -40,14 +46,14 @@ function generateContractEmail(params: {
         <!-- Content -->
         <tr>
             <td style="padding: 40px 30px;">
-                <h2 style="color: #605c53; margin: 0 0 20px; font-size: 20px;">عقد ${subtypeLabel}</h2>
+                <h2 style="color: #605c53; margin: 0 0 20px; font-size: 20px;">${title}</h2>
                 
                 <p style="color: #333; font-size: 16px; line-height: 1.8; margin: 0 0 20px;">
                     عزيزي / عزيزتي <strong>${buyerName}</strong>،
                 </p>
                 
                 <p style="color: #333; font-size: 16px; line-height: 1.8; margin: 0 0 20px;">
-                    يسعدنا إرسال نسخة من عقد البيع الخاص بك مرفقًا بهذا البريد الإلكتروني.
+                    ${bodyText}
                 </p>
                 
                 <!-- Contract Details Box -->
@@ -64,7 +70,7 @@ function generateContractEmail(params: {
                                     <td style="padding: 8px 0; border-bottom: 1px solid #e8d5b0; text-align: left; color: #333;">${subtypeLabel}</td>
                                 </tr>
                                 <tr>
-                                    <td style="padding: 8px 0; color: #666;">المبلغ الإجمالي:</td>
+                                    <td style="padding: 8px 0; color: #666;">${priceLabel}:</td>
                                     <td style="padding: 8px 0; text-align: left; font-weight: bold; color: #cea26e; font-size: 18px;">OMR ${totalPrice.toFixed(3)}</td>
                                 </tr>
                             </table>
@@ -103,7 +109,8 @@ function generateContractEmail(params: {
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json();
-        const { buyerEmail, buyerName, contractNumber, saleContractSubtype, totalPrice, pdfBase64 } = body;
+        const { buyerEmail, buyerName, contractNumber, contractType, saleContractSubtype, totalPrice, pdfBase64 } = body;
+        const isRental = contractType === 'rental';
 
         if (!buyerEmail) {
             return NextResponse.json({ error: 'Buyer email is required' }, { status: 400 });
@@ -118,12 +125,13 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: 'Email service not configured' }, { status: 500 });
         }
 
-        const subtypeLabel = getSubtypeArabicLabel(saleContractSubtype);
+        const subtypeLabel = isRental ? 'إيجار' : getSubtypeArabicLabel(saleContractSubtype);
         const emailHtml = generateContractEmail({
             buyerName: buyerName || 'العميل الكريم',
             contractNumber: contractNumber || '—',
             subtypeLabel,
             totalPrice: totalPrice || 0,
+            isRental,
         });
 
         // Use Resend directly to support PDF attachment
@@ -135,7 +143,7 @@ export async function POST(request: NextRequest) {
         const { data, error } = await resend.emails.send({
             from: 'Telal Al-Bidaya <no-reply@telalalbidaya.cloud>',
             to: [buyerEmail],
-            subject: `عقد ${subtypeLabel} - ${contractNumber}`,
+            subject: isRental ? `عقد إيجار - ${contractNumber}` : `عقد ${subtypeLabel} - ${contractNumber}`,
             html: emailHtml,
             attachments: [
                 {

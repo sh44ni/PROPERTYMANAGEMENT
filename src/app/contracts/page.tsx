@@ -283,6 +283,28 @@ export default function ContractsPage() {
     const [newProjectName, setNewProjectName] = useState('');
     const [isCreatingProject, setIsCreatingProject] = useState(false);
 
+    // Post-generation success/email screen
+    const [saleSuccessInfo, setSaleSuccessInfo] = useState<{
+        contractNumber: string;
+        buyerName: string;
+        totalPrice: number;
+        subtype: string;
+        pdfBase64: string;
+    } | null>(null);
+    const [emailToSend, setEmailToSend] = useState('');
+    const [isSendingEmail, setIsSendingEmail] = useState(false);
+
+    // Rental post-generation success/email screen
+    const [rentalSuccessInfo, setRentalSuccessInfo] = useState<{
+        contractNumber: string;
+        tenantName: string;
+        monthlyRent: number;
+        tenantEmail: string;
+        pdfBase64: string;
+    } | null>(null);
+    const [rentalEmailToSend, setRentalEmailToSend] = useState('');
+    const [isRentalEmailSending, setIsRentalEmailSending] = useState(false);
+
     // Sale installments state
     const [installmentCount, setInstallmentCount] = useState<number>(1);
     const [installments, setInstallments] = useState<Array<{
@@ -759,6 +781,8 @@ export default function ContractsPage() {
             return;
         }
 
+        let savedRentalContractNumber = '';
+        let savedRentalPdfBase64 = '';
         setIsSubmittingRental(true);
 
         try {
@@ -786,6 +810,7 @@ export default function ContractsPage() {
             const result = await apiResponse.json();
             const savedContract = result.data;
             const contractNumber = savedContract.contractNumber || 'RC-' + savedContract.id.substring(0, 4).toUpperCase();
+            savedRentalContractNumber = contractNumber;
 
             // Generate PDF
             const pdfResponse = await fetch('/api/generate-rental-pdf', {
@@ -804,6 +829,11 @@ export default function ContractsPage() {
                 link.click();
                 document.body.removeChild(link);
                 URL.revokeObjectURL(url2);
+                // Capture base64 for email sending from success screen
+                try {
+                    const arrayBuffer = await blob.arrayBuffer();
+                    savedRentalPdfBase64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+                } catch { /* non-fatal */ }
             } else {
                 showToast('Contract saved but PDF generation failed', 'error');
             }
@@ -814,12 +844,55 @@ export default function ContractsPage() {
         }
 
         showToast(editingContractId ? 'Contract updated successfully' : 'Contract created successfully');
+        // Show success + email screen instead of closing
+        setRentalSuccessInfo({
+            contractNumber: savedRentalContractNumber,
+            tenantName: rentalForm.tenantName,
+            monthlyRent: parseFloat(rentalForm.monthlyRent) || 0,
+            tenantEmail: rentalForm.tenantEmail || '',
+            pdfBase64: savedRentalPdfBase64,
+        });
+        setRentalEmailToSend(rentalForm.tenantEmail || '');
+        setIsSubmittingRental(false);
+        fetchContracts();
+    };
+
+    const closeRentalDialog = () => {
         setIsRentalOpen(false);
+        setRentalSuccessInfo(null);
+        setRentalEmailToSend('');
         setRentalForm(initialRentalForm);
         setEditingContractId(null);
         setEditingContractType(null);
-        setIsSubmittingRental(false);
-        fetchContracts();
+    };
+
+    const handleSendRentalEmail = async () => {
+        if (!rentalSuccessInfo || !rentalEmailToSend.trim()) return;
+        setIsRentalEmailSending(true);
+        try {
+            const res = await fetch('/api/send-contract-email', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    buyerEmail: rentalEmailToSend.trim(),
+                    buyerName: rentalSuccessInfo.tenantName,
+                    contractNumber: rentalSuccessInfo.contractNumber,
+                    contractType: 'rental',
+                    saleContractSubtype: 'rental',
+                    totalPrice: rentalSuccessInfo.monthlyRent,
+                    pdfBase64: rentalSuccessInfo.pdfBase64,
+                }),
+            });
+            if (res.ok) {
+                showToast(`Contract sent to ${rentalEmailToSend.trim()}`);
+            } else {
+                showToast('Email delivery failed. Please try again.', 'error');
+            }
+        } catch {
+            showToast('Email delivery failed. Please try again.', 'error');
+        } finally {
+            setIsRentalEmailSending(false);
+        }
     };
 
     // Sale handlers
@@ -836,6 +909,8 @@ export default function ContractsPage() {
             return;
         }
 
+        let savedContractNumber = '';
+        let savedPdfBase64 = '';
         setIsSubmittingSale(true);
 
         try {
@@ -930,6 +1005,7 @@ export default function ContractsPage() {
 
             // Generate PDF
             const contractNumber = savedContract.contractNumber || 'SC-' + savedContract.id.substring(0, 4).toUpperCase();
+            savedContractNumber = contractNumber;
             const pdfInstallments = installments
                 .filter(inst => inst.amount && parseFloat(inst.amount) > 0)
                 .map((inst, i) => ({
@@ -974,32 +1050,11 @@ export default function ContractsPage() {
                 document.body.removeChild(link);
                 URL.revokeObjectURL(pdfUrl);
 
-                // Auto-send email to buyer if email provided
-                if (saleForm.buyerEmail && saleForm.buyerEmail.trim()) {
-                    try {
-                        const arrayBuffer = await blob.arrayBuffer();
-                        const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
-                        const emailRes = await fetch('/api/send-contract-email', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                buyerEmail: saleForm.buyerEmail.trim(),
-                                buyerName: saleForm.buyerName,
-                                contractNumber,
-                                saleContractSubtype: saleForm.saleContractSubtype || 'residential_house',
-                                totalPrice: parseFloat(saleForm.totalPrice) || 0,
-                                pdfBase64: base64,
-                            }),
-                        });
-                        if (emailRes.ok) {
-                            showToast(`Contract emailed to ${saleForm.buyerEmail}`);
-                        } else {
-                            showToast('Contract saved & downloaded — email delivery failed', 'error');
-                        }
-                    } catch {
-                        showToast('Contract saved & downloaded — email delivery failed', 'error');
-                    }
-                }
+                // Capture base64 for the email-send step on the success screen
+                try {
+                    const arrayBuffer = await blob.arrayBuffer();
+                    savedPdfBase64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+                } catch { /* non-fatal */ }
             } else {
                 showToast('Contract saved but PDF generation failed', 'error');
             }
@@ -1010,15 +1065,57 @@ export default function ContractsPage() {
         }
 
         showToast(editingContractId ? 'Contract updated successfully' : 'Contract created successfully');
+        // Show success + email screen instead of closing
+        setSaleSuccessInfo({
+            contractNumber: savedContractNumber,
+            buyerName: saleForm.buyerName,
+            totalPrice: parseFloat(saleForm.totalPrice) || 0,
+            subtype: saleForm.saleContractSubtype || 'residential_house',
+            pdfBase64: savedPdfBase64,
+        });
+        setEmailToSend(saleForm.buyerEmail || '');
+        setIsSubmittingSale(false);
+        fetchContracts();
+    };
+
+    const closeSaleDialog = () => {
         setIsSaleOpen(false);
+        setSaleSuccessInfo(null);
+        setEmailToSend('');
         setSaleForm(initialSaleForm);
         setSaleAttachmentFiles([]);
         setInstallments([{ amount: '', amountWords: '', dueDate: '', notes: '', order: 0 }]);
         setInstallmentCount(1);
         setEditingContractId(null);
         setEditingContractType(null);
-        setIsSubmittingSale(false);
-        fetchContracts();
+    };
+
+    const handleSendContractEmail = async () => {
+        if (!saleSuccessInfo || !emailToSend.trim()) return;
+        setIsSendingEmail(true);
+        try {
+            const res = await fetch('/api/send-contract-email', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    buyerEmail: emailToSend.trim(),
+                    buyerName: saleSuccessInfo.buyerName,
+                    contractNumber: saleSuccessInfo.contractNumber,
+                    saleContractSubtype: saleSuccessInfo.subtype,
+                    totalPrice: saleSuccessInfo.totalPrice,
+                    pdfBase64: saleSuccessInfo.pdfBase64,
+                }),
+            });
+            if (res.ok) {
+                showToast(`Contract sent to ${emailToSend.trim()}`);
+            } else {
+                showToast('Email delivery failed. Please try again.', 'error');
+            }
+        } catch {
+            showToast('Email delivery failed. Please try again.', 'error');
+        } finally {
+            setIsSendingEmail(false);
+        }
     };
 
     // Delete handler
@@ -1231,11 +1328,70 @@ export default function ContractsPage() {
                 </div>
 
                 {/* Rental Contract Dialog */}
-                <Dialog open={isRentalOpen} onOpenChange={(v) => { if (!v) { setIsRentalOpen(false); setEditingContractId(null); setEditingContractType(null); } }}>
+                <Dialog open={isRentalOpen} onOpenChange={(v) => { if (!v) closeRentalDialog(); }}>
                     <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                         <DialogHeader>
-                            <DialogTitle>{editingContractId && editingContractType === 'rental' ? 'Edit Rental Contract' : 'Create Rental Contract'}</DialogTitle>
+                            <DialogTitle>
+                                {rentalSuccessInfo ? 'Contract Generated ✓' : (editingContractId && editingContractType === 'rental' ? 'Edit Rental Contract' : 'Create Rental Contract')}
+                            </DialogTitle>
                         </DialogHeader>
+                        {rentalSuccessInfo ? (
+                            <div className="space-y-6 py-2">
+                                {/* Success Banner */}
+                                <div className="flex items-center gap-3 p-4 rounded-xl bg-green-500/10 border border-green-500/30">
+                                    <div className="h-10 w-10 rounded-full bg-green-500/20 flex items-center justify-center shrink-0">
+                                        <CheckCircle className="h-6 w-6 text-green-500" />
+                                    </div>
+                                    <div>
+                                        <p className="font-semibold text-green-600 dark:text-green-400">Contract saved &amp; PDF downloaded</p>
+                                        <p className="text-xs text-muted-foreground mt-0.5">Optionally send a copy to the tenant by email</p>
+                                    </div>
+                                </div>
+
+                                {/* Contract Summary */}
+                                <div className="bg-muted/40 rounded-xl border border-border p-4 space-y-2">
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="text-muted-foreground">Contract No.</span>
+                                        <span className="font-semibold font-mono">{rentalSuccessInfo.contractNumber}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="text-muted-foreground">Tenant</span>
+                                        <span className="font-semibold">{rentalSuccessInfo.tenantName}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="text-muted-foreground">Monthly Rent</span>
+                                        <span className="font-bold text-[#cea26e]">OMR {rentalSuccessInfo.monthlyRent.toFixed(3)}</span>
+                                    </div>
+                                </div>
+
+                                {/* Email Sending */}
+                                <div className="space-y-2">
+                                    <label className="text-sm font-semibold block">Send Contract by Email</label>
+                                    <p className="text-xs text-muted-foreground">Pre-filled from tenant's profile — you can change it to any address</p>
+                                    <div className="flex gap-2">
+                                        <input
+                                            type="email"
+                                            value={rentalEmailToSend}
+                                            onChange={(e) => setRentalEmailToSend(e.target.value)}
+                                            placeholder="tenant@email.com"
+                                            className="flex-1 h-10 px-3 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-[#cea26e]/50"
+                                            onKeyDown={(e) => { if (e.key === 'Enter' && rentalEmailToSend.trim()) handleSendRentalEmail(); }}
+                                        />
+                                        <Button
+                                            onClick={handleSendRentalEmail}
+                                            disabled={!rentalEmailToSend.trim() || isRentalEmailSending || !rentalSuccessInfo.pdfBase64}
+                                            className="bg-[#cea26e] hover:bg-[#c49b63] shrink-0"
+                                        >
+                                            {isRentalEmailSending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                                            {isRentalEmailSending ? 'Sending…' : 'Send Email'}
+                                        </Button>
+                                    </div>
+                                    {!rentalSuccessInfo.pdfBase64 && (
+                                        <p className="text-xs text-muted-foreground">PDF not available — email cannot be sent</p>
+                                    )}
+                                </div>
+                            </div>
+                        ) : (
                         <div className={`space-y-6 ${shakeRentalForm ? 'animate-shake' : ''}`}>
                             {/* Landlord Section */}
                             <div className="bg-muted/30 rounded-lg p-4">
@@ -1582,22 +1738,88 @@ export default function ContractsPage() {
                                 </div>
                             </div>
                         </div>
+                        )}
                         <DialogFooter className="mt-6">
-                            <Button variant="outline" onClick={() => { setIsRentalOpen(false); setEditingContractId(null); setEditingContractType(null); }} disabled={isSubmittingRental}>Cancel</Button>
-                            <Button onClick={handleCreateRental} disabled={isSubmittingRental} className="bg-[#cea26e] hover:bg-[#c49b63]">
-                                {isSubmittingRental ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                                {editingContractId && editingContractType === 'rental' ? 'Save Changes' : 'Generate & Save'}
-                            </Button>
+                            {rentalSuccessInfo ? (
+                                <Button onClick={closeRentalDialog} className="bg-[#cea26e] hover:bg-[#c49b63]">Done</Button>
+                            ) : (
+                                <>
+                                    <Button variant="outline" onClick={closeRentalDialog} disabled={isSubmittingRental}>Cancel</Button>
+                                    <Button onClick={handleCreateRental} disabled={isSubmittingRental} className="bg-[#cea26e] hover:bg-[#c49b63]">
+                                        {isSubmittingRental ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                                        {editingContractId && editingContractType === 'rental' ? 'Save Changes' : 'Generate & Save'}
+                                    </Button>
+                                </>
+                            )}
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>
 
                 {/* Sale Contract Dialog */}
-                <Dialog open={isSaleOpen} onOpenChange={(v) => { if (!v) { setIsSaleOpen(false); setEditingContractId(null); setEditingContractType(null); } }}>
+                <Dialog open={isSaleOpen} onOpenChange={(v) => { if (!v) closeSaleDialog(); }}>
                     <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                         <DialogHeader>
-                            <DialogTitle>{editingContractId && editingContractType === 'sale' ? 'Edit Sale Contract' : 'Create Sale Contract'}</DialogTitle>
+                            <DialogTitle>
+                                {saleSuccessInfo ? 'Contract Generated ✓' : (editingContractId && editingContractType === 'sale' ? 'Edit Sale Contract' : 'Create Sale Contract')}
+                            </DialogTitle>
                         </DialogHeader>
+                        {saleSuccessInfo ? (
+                            <div className="space-y-6 py-2">
+                                {/* Success Banner */}
+                                <div className="flex items-center gap-3 p-4 rounded-xl bg-green-500/10 border border-green-500/30">
+                                    <div className="h-10 w-10 rounded-full bg-green-500/20 flex items-center justify-center shrink-0">
+                                        <CheckCircle className="h-6 w-6 text-green-500" />
+                                    </div>
+                                    <div>
+                                        <p className="font-semibold text-green-600 dark:text-green-400">Contract saved &amp; PDF downloaded</p>
+                                        <p className="text-xs text-muted-foreground mt-0.5">Now you can optionally send a copy to the customer by email</p>
+                                    </div>
+                                </div>
+
+                                {/* Contract Summary */}
+                                <div className="bg-muted/40 rounded-xl border border-border p-4 space-y-2">
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="text-muted-foreground">Contract No.</span>
+                                        <span className="font-semibold font-mono">{saleSuccessInfo.contractNumber}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="text-muted-foreground">Buyer</span>
+                                        <span className="font-semibold">{saleSuccessInfo.buyerName}</span>
+                                    </div>
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="text-muted-foreground">Total Price</span>
+                                        <span className="font-bold text-[#cea26e]">OMR {saleSuccessInfo.totalPrice.toFixed(3)}</span>
+                                    </div>
+                                </div>
+
+                                {/* Email Sending */}
+                                <div className="space-y-2">
+                                    <label className="text-sm font-semibold block">Send Contract by Email</label>
+                                    <p className="text-xs text-muted-foreground">Pre-filled from buyer's profile — you can change it to any address</p>
+                                    <div className="flex gap-2">
+                                        <input
+                                            type="email"
+                                            value={emailToSend}
+                                            onChange={(e) => setEmailToSend(e.target.value)}
+                                            placeholder="customer@email.com"
+                                            className="flex-1 h-10 px-3 text-sm rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-[#cea26e]/50"
+                                            onKeyDown={(e) => { if (e.key === 'Enter' && emailToSend.trim()) handleSendContractEmail(); }}
+                                        />
+                                        <Button
+                                            onClick={handleSendContractEmail}
+                                            disabled={!emailToSend.trim() || isSendingEmail || !saleSuccessInfo.pdfBase64}
+                                            className="bg-[#cea26e] hover:bg-[#c49b63] shrink-0"
+                                        >
+                                            {isSendingEmail ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                                            {isSendingEmail ? 'Sending…' : 'Send Email'}
+                                        </Button>
+                                    </div>
+                                    {!saleSuccessInfo.pdfBase64 && (
+                                        <p className="text-xs text-muted-foreground">PDF not available — email cannot be sent (PDF generation may have failed)</p>
+                                    )}
+                                </div>
+                            </div>
+                        ) : (
                         <div className={`space-y-6 ${shakeSaleForm ? 'animate-shake' : ''}`}>
                             {/* Contract Subtype */}
                             <div className="bg-[#cea26e]/10 border border-[#cea26e]/30 rounded-lg p-4">
@@ -2173,12 +2395,19 @@ export default function ContractsPage() {
                                 <p className="text-xs text-muted-foreground mt-2">PDF, images, Word, Excel accepted</p>
                             </div>
                         </div>
+                        )}
                         <DialogFooter className="mt-6">
-                            <Button variant="outline" onClick={() => { setIsSaleOpen(false); setEditingContractId(null); setEditingContractType(null); setInstallments([{ amount: '', amountWords: '', dueDate: '', notes: '', order: 0 }]); setInstallmentCount(1); }} disabled={isSubmittingSale}>Cancel</Button>
-                            <Button onClick={handleCreateSale} disabled={isSubmittingSale} className="bg-[#cea26e] hover:bg-[#c49b63]">
-                                {isSubmittingSale ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                                {editingContractId && editingContractType === 'sale' ? 'Save Changes' : 'Generate & Save'}
-                            </Button>
+                            {saleSuccessInfo ? (
+                                <Button onClick={closeSaleDialog} className="bg-[#cea26e] hover:bg-[#c49b63]">Done</Button>
+                            ) : (
+                                <>
+                                    <Button variant="outline" onClick={closeSaleDialog} disabled={isSubmittingSale}>Cancel</Button>
+                                    <Button onClick={handleCreateSale} disabled={isSubmittingSale} className="bg-[#cea26e] hover:bg-[#c49b63]">
+                                        {isSubmittingSale ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                                        {editingContractId && editingContractType === 'sale' ? 'Save Changes' : 'Generate & Save'}
+                                    </Button>
+                                </>
+                            )}
                         </DialogFooter>
                     </DialogContent>
                 </Dialog>

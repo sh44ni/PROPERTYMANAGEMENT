@@ -111,6 +111,7 @@ export default function PropertiesPage() {
     const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
     const [editingProperty, setEditingProperty] = useState<Property | null>(null);
     const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+    const [togglingStatusId, setTogglingStatusId] = useState<string | null>(null);
 
     // Filter states
     const [filterType, setFilterType] = useState<string>('all');
@@ -147,6 +148,7 @@ export default function PropertiesPage() {
     const [isProjectSelectorOpen, setIsProjectSelectorOpen] = useState(false);
     const [projectSearchQuery, setProjectSearchQuery] = useState('');
     const [owners, setOwners] = useState<any[]>([]);
+    const [newProjectSaving, setNewProjectSaving] = useState(false);
 
     const imageInputRef = useRef<HTMLInputElement>(null);
 
@@ -494,6 +496,26 @@ export default function PropertiesPage() {
         setOpenMenuId(null);
     };
 
+    // Quick-toggle property status (Sold ↔ Available)
+    const handleTogglePropertyStatus = async (property: Property, newStatus: string) => {
+        setTogglingStatusId(property.id);
+        setOpenMenuId(null);
+        try {
+            const res = await fetch('/api/properties', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: property.id, status: newStatus }),
+            });
+            if (!res.ok) throw new Error('Failed to update status');
+            showToast('success', `Marked as ${newStatus}`);
+            fetchData();
+        } catch {
+            showToast('error', 'Failed to update property status');
+        } finally {
+            setTogglingStatusId(null);
+        }
+    };
+
     const resetForm = () => {
         setFormData({
             name: '',
@@ -523,6 +545,35 @@ export default function PropertiesPage() {
         setIsProjectSelectorOpen(false);
         setProjectSearchQuery('');
         if (formErrors.projectId) setFormErrors({ ...formErrors, projectId: false });
+    };
+
+    const handleCreateNewProject = async () => {
+        const name = projectSearchQuery.trim();
+        if (!name) return;
+        setNewProjectSaving(true);
+        try {
+            const res = await fetch('/api/projects', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name }),
+            });
+            if (!res.ok) throw new Error('Failed to create project');
+            const data = await res.json();
+            const newProject: Project = {
+                id: data.data.id,
+                projectId: 'PRJ-' + data.data.id.substring(0, 4).toUpperCase(),
+                name: data.data.name,
+                totalUnits: 0,
+                usedUnits: 0,
+            };
+            setProjects(prev => [newProject, ...prev]);
+            selectProject(newProject.id);
+            showToast('success', `Project "${name}" created!`);
+        } catch {
+            showToast('error', 'Failed to create project');
+        } finally {
+            setNewProjectSaving(false);
+        }
     };
 
     // Filtered areas for searchable dropdown
@@ -779,7 +830,7 @@ export default function PropertiesPage() {
                                                 <MoreVertical className="h-4 w-4 text-muted-foreground" />
                                             </button>
                                             {openMenuId === property.id && (
-                                                <div className="absolute right-0 top-7 z-50 w-36 bg-card border border-border rounded-lg shadow-lg overflow-hidden">
+                                                <div className="absolute right-0 top-7 z-50 w-44 bg-card border border-border rounded-lg shadow-lg overflow-hidden">
                                                     <button
                                                         className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-muted/60 transition-colors"
                                                         onClick={(e) => { e.stopPropagation(); openEditForm(property); }}
@@ -787,6 +838,25 @@ export default function PropertiesPage() {
                                                         <Pencil className="h-3.5 w-3.5 text-[#cea26e]" />
                                                         Edit
                                                     </button>
+                                                    {property.status !== 'sold' ? (
+                                                        <button
+                                                            className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-red-50 dark:hover:bg-red-950/30 text-red-600 transition-colors"
+                                                            disabled={togglingStatusId === property.id}
+                                                            onClick={(e) => { e.stopPropagation(); handleTogglePropertyStatus(property, 'sold'); }}
+                                                        >
+                                                            <CheckCircle className="h-3.5 w-3.5" />
+                                                            Mark as Sold
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-green-50 dark:hover:bg-green-950/30 text-green-600 transition-colors"
+                                                            disabled={togglingStatusId === property.id}
+                                                            onClick={(e) => { e.stopPropagation(); handleTogglePropertyStatus(property, 'available'); }}
+                                                        >
+                                                            <CheckCircle className="h-3.5 w-3.5" />
+                                                            Mark Available
+                                                        </button>
+                                                    )}
                                                     <button
                                                         className="w-full flex items-center gap-2 px-3 py-2 text-sm hover:bg-destructive/10 text-destructive transition-colors"
                                                         onClick={(e) => { e.stopPropagation(); handleDeleteProperty(property.id); }}
@@ -943,16 +1013,21 @@ export default function PropertiesPage() {
                                 {/* Dropdown Panel */}
                                 {isProjectSelectorOpen && (
                                     <div className="absolute z-50 top-full left-0 right-0 mt-2 bg-card border border-border rounded-lg shadow-xl overflow-hidden">
-                                        {/* Search Input */}
+                                        {/* Search / Create Input */}
                                         <div className="p-3 border-b border-border">
                                             <div className="relative">
                                                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                                 <Input
-                                                    placeholder="Search projects..."
+                                                    placeholder="Search or type a new project name..."
                                                     value={projectSearchQuery}
                                                     onChange={(e) => setProjectSearchQuery(e.target.value)}
                                                     className="pl-10"
                                                     autoFocus
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter' && filteredProjects.length === 0 && projectSearchQuery.trim()) {
+                                                            handleCreateNewProject();
+                                                        }
+                                                    }}
                                                 />
                                             </div>
                                         </div>
@@ -960,44 +1035,80 @@ export default function PropertiesPage() {
                                         {/* Project List */}
                                         <div className="max-h-64 overflow-y-auto">
                                             {filteredProjects.length === 0 ? (
-                                                <div className="p-4 text-center text-muted-foreground text-sm">
-                                                    No projects found
+                                                <div className="p-3">
+                                                    {projectSearchQuery.trim() ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={handleCreateNewProject}
+                                                            disabled={newProjectSaving}
+                                                            className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg bg-[#cea26e]/10 hover:bg-[#cea26e]/20 text-[#cea26e] font-medium text-sm transition-colors disabled:opacity-50"
+                                                        >
+                                                            {newProjectSaving ? (
+                                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                                            ) : (
+                                                                <Plus className="h-4 w-4" />
+                                                            )}
+                                                            Create &ldquo;{projectSearchQuery.trim()}&rdquo;
+                                                        </button>
+                                                    ) : (
+                                                        <p className="text-center text-muted-foreground text-sm py-2">No projects found</p>
+                                                    )}
                                                 </div>
                                             ) : (
-                                                filteredProjects.map((project) => {
-                                                    const availability = getProjectAvailability(project.id);
-                                                    return (
-                                                        <button
-                                                            key={project.id}
-                                                            type="button"
-                                                            onClick={() => selectProject(project.id)}
-                                                            disabled={availability.isFull}
-                                                            className={`w-full flex items-center justify-between px-4 py-3 text-left transition-colors ${availability.isFull
-                                                                ? 'opacity-50 cursor-not-allowed bg-muted/30'
-                                                                : 'hover:bg-muted/50 cursor-pointer'
-                                                                } ${formData.projectId === project.id ? 'bg-[#cea26e]/10' : ''}`}
-                                                        >
-                                                            <div className="flex-1 min-w-0">
-                                                                <div className="flex items-center gap-2">
-                                                                    <p className="font-medium truncate">{project.name}</p>
-                                                                    {formData.projectId === project.id && (
-                                                                        <CheckCircle className="h-4 w-4 text-[#cea26e]" />
+                                                <>
+                                                    {filteredProjects.map((project) => {
+                                                        const availability = getProjectAvailability(project.id);
+                                                        return (
+                                                            <button
+                                                                key={project.id}
+                                                                type="button"
+                                                                onClick={() => selectProject(project.id)}
+                                                                disabled={availability.isFull}
+                                                                className={`w-full flex items-center justify-between px-4 py-3 text-left transition-colors ${availability.isFull
+                                                                    ? 'opacity-50 cursor-not-allowed bg-muted/30'
+                                                                    : 'hover:bg-muted/50 cursor-pointer'
+                                                                    } ${formData.projectId === project.id ? 'bg-[#cea26e]/10' : ''}`}
+                                                            >
+                                                                <div className="flex-1 min-w-0">
+                                                                    <div className="flex items-center gap-2">
+                                                                        <p className="font-medium truncate">{project.name}</p>
+                                                                        {formData.projectId === project.id && (
+                                                                            <CheckCircle className="h-4 w-4 text-[#cea26e]" />
+                                                                        )}
+                                                                    </div>
+                                                                    <p className="text-xs text-muted-foreground">{project.projectId}</p>
+                                                                </div>
+                                                                <div className="text-right ml-3">
+                                                                    {availability.isFull ? (
+                                                                        <Badge variant="destructive" className="text-[10px]">Full</Badge>
+                                                                    ) : (
+                                                                        <Badge variant="secondary" className="text-[10px] bg-green-500/10 text-green-600">
+                                                                            {availability.available} slots
+                                                                        </Badge>
                                                                     )}
                                                                 </div>
-                                                                <p className="text-xs text-muted-foreground">{project.projectId}</p>
-                                                            </div>
-                                                            <div className="text-right ml-3">
-                                                                {availability.isFull ? (
-                                                                    <Badge variant="destructive" className="text-[10px]">Full</Badge>
+                                                            </button>
+                                                        );
+                                                    })}
+                                                    {/* Create new option always visible when searching */}
+                                                    {projectSearchQuery.trim() && (
+                                                        <div className="p-2 border-t border-border">
+                                                            <button
+                                                                type="button"
+                                                                onClick={handleCreateNewProject}
+                                                                disabled={newProjectSaving}
+                                                                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-[#cea26e]/10 text-[#cea26e] text-sm transition-colors disabled:opacity-50"
+                                                            >
+                                                                {newProjectSaving ? (
+                                                                    <Loader2 className="h-4 w-4 animate-spin" />
                                                                 ) : (
-                                                                    <Badge variant="secondary" className="text-[10px] bg-green-500/10 text-green-600">
-                                                                        {availability.available} slots
-                                                                    </Badge>
+                                                                    <Plus className="h-4 w-4" />
                                                                 )}
-                                                            </div>
-                                                        </button>
-                                                    );
-                                                })
+                                                                Create &ldquo;{projectSearchQuery.trim()}&rdquo;
+                                                            </button>
+                                                        </div>
+                                                    )}
+                                                </>
                                             )}
                                         </div>
                                     </div>
@@ -1071,18 +1182,52 @@ export default function PropertiesPage() {
                             )}
                         </div>
 
+                        <div>
+                            <label className="text-sm font-medium mb-1.5 block">Property Name *</label>
+                            <Input
+                                value={formData.name}
+                                onChange={(e) => {
+                                    setFormData({ ...formData, name: e.target.value });
+                                    if (formErrors.name) setFormErrors({ ...formErrors, name: false });
+                                }}
+                                placeholder="e.g., Villa A1"
+                                className={formErrors.name ? 'border-destructive' : ''}
+                            />
+                        </div>
+
+                        {/* Property Purpose */}
+                        <div>
+                            <label className="text-sm font-medium mb-1.5 block">Property Purpose</label>
+                            <div className="grid grid-cols-2 gap-2">
+                                {(['rent', 'sale'] as const).map((purpose) => (
+                                    <button
+                                        key={purpose}
+                                        type="button"
+                                        onClick={() => setFormData({ ...formData, listingType: purpose })}
+                                        className={`flex items-center justify-center gap-2 rounded-lg border-2 py-2.5 text-sm font-medium transition-all ${
+                                            formData.listingType === purpose
+                                                ? 'border-[#cea26e] bg-[#cea26e]/10 text-[#cea26e]'
+                                                : 'border-border bg-background text-muted-foreground hover:border-[#cea26e]/50'
+                                        }`}
+                                    >
+                                        {purpose === 'rent' ? '🏠 For Rent' : '🏷️ For Sale'}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
                         <div className="grid grid-cols-2 gap-4">
                             <div>
-                                <label className="text-sm font-medium mb-1.5 block">Property Name *</label>
-                                <Input
-                                    value={formData.name}
-                                    onChange={(e) => {
-                                        setFormData({ ...formData, name: e.target.value });
-                                        if (formErrors.name) setFormErrors({ ...formErrors, name: false });
-                                    }}
-                                    placeholder="e.g., Villa A1"
-                                    className={formErrors.name ? 'border-destructive' : ''}
-                                />
+                                <label className="text-sm font-medium mb-1.5 block">Status</label>
+                                <select
+                                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm h-10"
+                                    value={formData.status}
+                                    onChange={(e) => setFormData({ ...formData, status: e.target.value as 'available' | 'rented' | 'sold' })}
+                                >
+                                    <option value="available">Available</option>
+                                    <option value="rented">Rented</option>
+                                    <option value="sold">Sold</option>
+                                </select>
                             </div>
                             <div>
                                 <label className="text-sm font-medium mb-1.5 block">Type</label>
@@ -1096,32 +1241,6 @@ export default function PropertiesPage() {
                                     <option value="shop">Shop</option>
                                     <option value="office">Office</option>
                                     <option value="land">Land</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <label className="text-sm font-medium mb-1.5 block">Listing Type</label>
-                                <select
-                                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm h-10"
-                                    value={formData.listingType}
-                                    onChange={(e) => setFormData({ ...formData, listingType: e.target.value as 'rent' | 'sale' })}
-                                >
-                                    <option value="rent">For Rent</option>
-                                    <option value="sale">For Sale</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label className="text-sm font-medium mb-1.5 block">Status</label>
-                                <select
-                                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm h-10"
-                                    value={formData.status}
-                                    onChange={(e) => setFormData({ ...formData, status: e.target.value as 'available' | 'rented' | 'sold' })}
-                                >
-                                    <option value="available">Available</option>
-                                    <option value="rented">Rented</option>
-                                    <option value="sold">Sold</option>
                                 </select>
                             </div>
                         </div>
