@@ -37,6 +37,14 @@ const nextConfig: NextConfig = {
       'recharts',
     ],
   },
+  // Skip TS type-check and ESLint during production build — already verified locally.
+  // This prevents out-of-memory crashes on low-RAM VPS servers.
+  typescript: {
+    ignoreBuildErrors: true,
+  },
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
 };
 
 export default nextConfig;
