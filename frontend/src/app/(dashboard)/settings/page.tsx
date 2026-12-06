@@ -15,6 +15,7 @@ import { api } from '@/lib/apiFetch';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { exportToExcel, exportMultiSheetExcel } from '@/lib/exportUtils';
+import { readTransactions } from '@/lib/transactionReads';
 import { getInitials } from '@/lib/utils';
 import type { Property, Rental, Transaction, Customer, Project } from '@/types';
 import styles from './page.module.css';
@@ -147,7 +148,7 @@ export default function SettingsPage() {
           data: list,
         });
       } else if (type === 'Transactions') {
-        const items = await api.get<Transaction[] | { data?: Transaction[] }>('/transactions');
+        const items = await readTransactions();
         const list = extractList(items);
         exportToExcel<Transaction>({
           fileName: `Telal_Transactions_Backup_${new Date().toISOString().split('T')[0]}`,
@@ -169,7 +170,7 @@ export default function SettingsPage() {
         const [propsRes, rentsRes, txnsRes, custsRes, projsRes] = await Promise.all([
           api.get<Property[] | { data?: Property[] }>('/properties').catch(() => [] as Property[]),
           api.get<Rental[] | { data?: Rental[] }>('/rentals').catch(() => [] as Rental[]),
-          api.get<Transaction[] | { data?: Transaction[] }>('/transactions').catch(() => [] as Transaction[]),
+          readTransactions(),
           api.get<Customer[] | { data?: Customer[] }>('/customers').catch(() => [] as Customer[]),
           api.get<Project[] | { data?: Project[] }>('/projects').catch(() => [] as Project[]),
         ]);
@@ -246,7 +247,6 @@ export default function SettingsPage() {
           ],
         });
       }
-      toast({ type: 'success', message: isAr ? 'تم تصدير ملف Excel بنجاح' : 'Excel file exported successfully' });
     } catch {
       toast({ type: 'error', message: isAr ? 'فشل تصدير البيانات' : 'Failed to export data' });
     } finally {

@@ -1,3 +1,5 @@
+import { requestPdfExport, startExport } from '@/lib/exportJobs';
+
 type PdfFile = { key: string; url: string; filename: string };
 type Attachment = { pdfKey: string } | { pdfBase64: string };
 type Kind = 'rental' | 'sale' | 'receipt' | 'tax-invoice' | 'table' | 'report' | 'statement';
@@ -21,29 +23,17 @@ export async function generateContractAttachment(kind: 'rental' | 'sale', contra
   return { pdfBase64: btoa(binary) };
 }
 
-export function openStoredPdf(
-  popup: Window,
-  kind: Kind,
-  html: string,
-  filename: string,
-  options?: { landscape?: boolean; onError?: () => void },
-) {
-  if (process.env.NEXT_PUBLIC_TELAL_SERVERLESS !== 'true') return false;
-  popup.opener = null;
-  void (async () => {
-    try {
-      const response = await fetch('/api/render-pdf', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind, html, filename, landscape: options?.landscape }),
-      });
-      if (!response.ok) throw new Error('PDF generation failed');
-      const file = await response.json() as PdfFile;
-      if (!popup.closed) popup.location.replace(file.url);
-    } catch {
-      popup.close();
-      if (options?.onError) options.onError();
-      else alert(document.documentElement.lang === 'ar' ? 'تعذّر إنشاء ملف PDF.' : 'Unable to generate the PDF.');
-    }
-  })();
-  return true;
+export async function downloadPdf(kind: Kind, html: string, filename: string, landscape = false) {
+  const pdfName = filename.toLowerCase().endsWith('.pdf') ? filename : filename + '.pdf';
+  const payload = { kind, html, filename: pdfName, landscape };
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  if (html.length > 2_800_000 || bytes.length > 3 * 1024 * 1024) {
+    return startExport(pdfName, 'PDF', async (progress) => {
+      progress('too_large');
+      return null;
+    });
+  }
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  const id = Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return startExport(pdfName, 'PDF', (progress) => requestPdfExport(payload, progress), id);
 }

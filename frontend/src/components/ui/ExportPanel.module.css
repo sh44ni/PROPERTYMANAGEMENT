@@ -1,0 +1,29 @@
+.panel {
+  position: fixed;
+  z-index: 10020;
+  inset-inline-end: 20px;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  width: min(360px, calc(100vw - 40px));
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  box-shadow: 0 8px 40px #0005;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.header, .title { display: flex; align-items: center; gap: 8px; }
+.header { width: 100%; padding: 12px; color: inherit; background: transparent; border: 0; text-align: start; cursor: pointer; }
+.header span, .title bdi { flex: 1; }
+.title { font-size: 0.875rem; }
+.title bdi { overflow-wrap: anywhere; }
+.title button { border: 0; background: transparent; color: inherit; cursor: pointer; }
+.items { max-height: 46vh; overflow: auto; }
+.job { padding: 12px; border-top: 1px solid var(--color-border); }
+.events { margin-block: 8px; padding-inline-start: 20px; }
+.event { color: var(--color-text-secondary); font-size: 0.8rem; margin-block: 4px; }
+.items > .event { padding-inline: 12px; }
+.action { display: inline-block; text-decoration: none; border: 0; border-radius: 6px; padding: 6px 10px; color: #171207; background: #cea26e; cursor: pointer; }
+.spinner { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+@media (max-width: 700px) { .panel { bottom: calc(76px + env(safe-area-inset-bottom)); } }

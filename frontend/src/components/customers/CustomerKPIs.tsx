@@ -6,7 +6,10 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import type { Customer } from '@/types';
 import styles from './CustomerKPIs.module.css';
 
+import type { CustomerCounts } from '@/types/api';
+
 interface CustomerKPIsProps {
+  overview?: CustomerCounts;
   customers: Customer[];
   selectedCategory: string;
   onSelectCategory: (cat: string) => void;
@@ -14,21 +17,22 @@ interface CustomerKPIsProps {
 
 export function CustomerKPIs({
   customers,
+  overview,
   selectedCategory,
   onSelectCategory,
 }: CustomerKPIsProps) {
   const { lang } = useLanguage();
   const isAr = lang === 'ar';
 
-  const total = customers.length;
-  const paid = customers.filter((c) => c.stakeholderCategory === 'paid_tenant').length;
-  const unpaid = customers.filter((c) => c.stakeholderCategory === 'unpaid_tenant').length;
-  const overdue = customers.filter((c) => c.stakeholderCategory === 'overdue_tenant').length;
+  const total = overview?.all ?? customers.length;
+  const paid = overview?.paid ?? customers.filter((c) => c.stakeholderCategory === 'paid_tenant').length;
+  const unpaid = overview?.unpaid ?? customers.filter((c) => c.stakeholderCategory === 'unpaid_tenant').length;
+  const overdue = overview?.overdue ?? customers.filter((c) => c.stakeholderCategory === 'overdue_tenant').length;
 
-  const buyers = customers.filter(
+  const buyers = overview?.buyers ?? customers.filter(
     (c) => (c.purchasedPropertiesCount || 0) > 0 || c.stakeholderCategory === 'buyer' || c.customerRoles?.includes('buyer')
   ).length;
-  const sellers = customers.filter(
+  const sellers = overview?.sellers ?? customers.filter(
     (c) => (c.soldPropertiesCount || 0) > 0 || c.stakeholderCategory === 'seller' || c.customerRoles?.includes('seller')
   ).length;
 

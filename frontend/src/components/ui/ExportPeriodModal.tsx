@@ -20,7 +20,7 @@ interface ExportPeriodModalProps {
   onClose: () => void;
   format: 'excel' | 'pdf';
   totalItemsCount: number;
-  matchedItemsCount: number;
+  matchedItemsCount: number | null;
   title?: string;
   onDateRangeChange: (range: ExportPeriodRange) => void;
   onConfirmExport: () => void;
@@ -228,14 +228,14 @@ function ExportPeriodModalContent({
           </div>
 
           {/* Records Match Summary */}
-          <div className={styles.matchCard}>
+          {matchedItemsCount !== null && <div className={styles.matchCard}>
             <div className={styles.matchLabel}>
               {isAr ? 'عدد السجلات المطابقة للفترة المحددة:' : 'Records included in selected range:'}
             </div>
             <div className={styles.matchCountBadge}>
               {matchedItemsCount} / {totalItemsCount} {isAr ? 'سجل' : 'records'}
             </div>
-          </div>
+          </div>}
         </div>
 
         {/* Footer */}

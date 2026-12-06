@@ -177,11 +177,88 @@ export async function contractRoute(request: NextRequest, args: string[]) {
 }
 
 const transactionFields = 'category type amount paid_by customer_id property_id rental_id project_id payment_method reference description receipt_image misc_items date';
-const transactionSelect = 'SELECT t.*, c.full_name AS customer_name, p.name AS property_name, p.unit_number,'
-  + ' coalesce(o.full_name, po.full_name) AS owner_name, coalesce(j.name, pj.name) AS project_name'
-  + ' FROM transactions t LEFT JOIN customers c ON c.id=t.customer_id LEFT JOIN properties p ON p.id=t.property_id'
+const transactionJoins = ' FROM transactions t LEFT JOIN customers c ON c.id=t.customer_id LEFT JOIN properties p ON p.id=t.property_id'
   + ' LEFT JOIN owners o ON o.id=t.owner_id LEFT JOIN owners po ON po.id=p.owner_id'
   + ' LEFT JOIN projects j ON j.id=t.project_id LEFT JOIN projects pj ON pj.id=p.project_id';
+const transactionSelect = 'SELECT t.*, c.full_name AS customer_name, p.name AS property_name, p.unit_number,'
+  + ' coalesce(o.full_name, po.full_name) AS owner_name, coalesce(j.name, pj.name) AS project_name'
+  + transactionJoins;
+
+const activeTransaction = "t.status IS DISTINCT FROM 'cancelled'";
+const totalsSql = "count(*)::int AS total, coalesce(sum(t.amount::numeric) FILTER (WHERE t.category='income' AND "
+  + activeTransaction + "), 0)::float8 AS income, coalesce(sum(t.amount::numeric) FILTER (WHERE t.category='expense' AND "
+  + activeTransaction + "), 0)::float8 AS expenses, coalesce(sum(t.amount::numeric) FILTER (WHERE t.category='owner_payout' AND "
+  + activeTransaction + '), 0)::float8 AS payouts';
+
+function transactionTotals(row: Row) {
+  const totalIncome = number(row.income);
+  const totalExpenses = number(row.expenses);
+  return { totalIncome, totalExpenses, totalPayouts: number(row.payouts), netBalance: totalIncome - totalExpenses };
+}
+
+async function ledgerOverview() {
+  const [row] = await rows('SELECT ' + totalsSql
+    + ", count(*) FILTER (WHERE t.category='income' AND " + activeTransaction + ')::int AS income_count'
+    + ", count(*) FILTER (WHERE t.category='expense' AND " + activeTransaction + ')::int AS expense_count'
+    + ", count(*) FILTER (WHERE t.category='owner_payout' AND " + activeTransaction + ')::int AS payout_count'
+    + ', count(*) FILTER (WHERE t.has_tax_invoice AND ' + activeTransaction + ')::int AS invoices'
+    + ", count(*) FILTER (WHERE t.status='cancelled')::int AS cancelled FROM transactions t");
+  return {
+    ...transactionTotals(row),
+    counts: { all: number(row.total), income: number(row.income_count), expense: number(row.expense_count),
+      payout: number(row.payout_count), invoices: number(row.invoices), cancelled: number(row.cancelled) },
+  };
+}
+
+async function ledger(request: NextRequest) {
+  const q = request.nextUrl.searchParams;
+  const filters: Filters = { where: [], values: [] };
+  const category = q.get('view');
+  if (category === 'cancelled') filters.where.push("t.status = 'cancelled'");
+  else if (category) {
+    filters.where.push(activeTransaction);
+    if (category === 'tax_invoices') filters.where.push('t.has_tax_invoice IS TRUE');
+    else addFilter(filters, 't.category = ?', category);
+  }
+  const method = q.get('paymentMethod');
+  if (method) addFilter(filters, "coalesce(nullif(t.payment_method, ''), 'cash') = ?", method);
+  const search = q.get('search')?.trim();
+  if (search) {
+    const matches = ['t.transaction_no', 't.paid_by', 'c.full_name', 'p.name', 'coalesce(o.full_name, po.full_name)',
+      'coalesce(j.name, pj.name)', 't.reference', 't.description', 't.tax_invoice_no'];
+    addFilter(filters, '(' + matches.map((field) => "strpos(lower(coalesce(" + field + ",'')), lower(?)) > 0").join(' OR ') + ')', search);
+  }
+  for (const [key, operator] of [['from', '>='], ['until', '<']]) {
+    const date = q.get(key);
+    if (!date) continue;
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(date) || !Number.isFinite(Date.parse(date))) {
+      fail(422, 'Invalid transaction date');
+    }
+    addFilter(filters, "t.date " + operator + " (?::timestamptz AT TIME ZONE 'UTC')", date);
+  }
+  const { page, pageSize } = pageDetails(q, false, true);
+  const limit = filters.values.length + 1;
+  if (q.get('export') === '1') {
+    const cursor = q.get('before');
+    if (cursor) addFilter(filters, 't.id < ?', intId(cursor));
+    const result = await rows(transactionSelect + whereSql(filters) + ' ORDER BY t.id DESC LIMIT $' + (filters.values.length + 1),
+      [...filters.values, pageSize + 1]);
+    const items = result.slice(0, pageSize);
+    return data({ items: items.map(transactionOutput), nextCursor: result.length > pageSize ? items.at(-1)?.id : null });
+  }
+
+  const sort = q.get('sort');
+  const order = sort === 'amount_asc' ? 't.amount ASC, ' : sort === 'amount_desc' ? 't.amount DESC, ' : '';
+  const where = whereSql(filters);
+  const [records, overview, count] = await Promise.all([
+    rows(transactionSelect + where + ' ORDER BY ' + order + 't.date DESC, t.id DESC LIMIT $' + limit + ' OFFSET $' + (limit + 1),
+      [...filters.values, pageSize, ((page ?? 1) - 1) * pageSize]),
+    ledgerOverview(),
+    filters.where.length ? rows('SELECT count(*)::int AS total' + (search ? transactionJoins : ' FROM transactions t')
+      + where, filters.values).then(([row]) => number(row.total)) : null,
+  ]);
+  return data({ items: records.map(transactionOutput), total: count ?? overview.counts.all, overview });
+}
 
 function transactionOutput(row: Row) {
   return {
@@ -202,6 +279,7 @@ async function singleTransaction(id: number, db?: Database) {
 export async function transactionRoute(request: NextRequest, args: string[]) {
   const [rawId, action, extra] = args;
   if (extra) return null;
+  if (rawId === 'ledger' && !action && request.method === 'GET') return ledger(request);
   if (!rawId && request.method === 'GET') {
     const q = request.nextUrl.searchParams;
     const filters: Filters = { where: [], values: [] };
@@ -214,7 +292,17 @@ export async function transactionRoute(request: NextRequest, args: string[]) {
     }
     addSearch(filters, ['t.transaction_no', 't.paid_by', 't.reference', 't.description', 't.tax_invoice_no',
       'c.full_name', 'p.name', 'o.full_name', 'po.full_name', 'j.name', 'pj.name'], q);
-    const records = await rows(transactionSelect + whereSql(filters) + ' ORDER BY t.date DESC, t.id DESC', filters.values);
+    const ordered = transactionSelect + whereSql(filters) + ' ORDER BY t.date DESC, t.id DESC';
+    const { page, pageSize } = pageDetails(q);
+    if (page) {
+      const limit = filters.values.length + 1;
+      const [records, [total]] = await Promise.all([
+        rows(ordered + ' LIMIT $' + limit + ' OFFSET $' + (limit + 1), [...filters.values, pageSize, (page - 1) * pageSize]),
+        rows('SELECT ' + totalsSql + (q.get('search')?.trim() ? transactionJoins : ' FROM transactions t') + whereSql(filters), filters.values),
+      ]);
+      return NextResponse.json({ data: records.map(transactionOutput), total: total.total, page, pageSize, summary: transactionTotals(total) });
+    }
+    const records = await rows(ordered, filters.values);
     const active = records.filter((row) => row.status !== 'cancelled');
     const sum = (category: string) => active.reduce((total, row) => total + (row.category === category ? number(row.amount) : 0), 0);
     const income = sum('income');
@@ -274,13 +362,20 @@ export async function transactionRoute(request: NextRequest, args: string[]) {
     const body = await bodyObject(request);
     return data(await inTransaction(async (db) => {
       const transaction = await find('transactions', id, db, true);
-      const beforeTax = Math.max(0, number(transaction.amount) - number(body.discount));
-      const rate = number(body.taxRate, 5);
-      const vat = beforeTax * rate / 100;
+      if (transaction.tax_invoice_no) return singleTransaction(id, db);
+      const discount = body.discount == null ? 0 : numeric(body.discount, 'discount');
+      const rate = body.taxRate == null ? 5 : numeric(body.taxRate, 'tax rate');
+      if (discount < 0 || rate < 0 || rate > 100) fail(422, 'Invalid invoice discount or tax rate');
+      const [amounts] = await rows(
+        'WITH invoice AS (SELECT round(greatest(0, $1::numeric - $2::numeric), 3) AS net),'
+        + ' amounts AS (SELECT net, round(net * $3::numeric / 100, 3) AS vat FROM invoice)'
+        + ' SELECT net::float8 AS before_tax, vat::float8, (net + vat)::float8 AS after_tax FROM amounts',
+        [transaction.amount, discount, rate], db,
+      );
       const invoice = await nextCode(db, 'transactions', 'tax_invoice_no', yearPrefix('INV'));
       await update('transactions', id, {
-        has_tax_invoice: true, tax_invoice_no: invoice, tax_rate: rate, vat_amount: vat, net_before_tax: beforeTax,
-        net_after_tax: beforeTax + vat, owner_tax_no: body.ownerTaxNumber ?? null, tenant_tax_no: body.tenantTaxNumber ?? null,
+        has_tax_invoice: true, tax_invoice_no: invoice, tax_rate: rate, vat_amount: amounts.vat, net_before_tax: amounts.before_tax,
+        net_after_tax: amounts.after_tax, owner_tax_no: body.ownerTaxNumber ?? null, tenant_tax_no: body.tenantTaxNumber ?? null,
       }, db);
       return singleTransaction(id, db);
     }));

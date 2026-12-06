@@ -3,6 +3,7 @@ import { Inter, Noto_Kufi_Arabic } from 'next/font/google';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { ToastProvider } from '@/components/ui/ToastProvider';
+import { ExportPanel } from '@/components/ui/ExportPanel';
 import './globals.css';
 
 const inter = Inter({
@@ -38,6 +39,7 @@ export default function RootLayout({
           <LanguageProvider>
             <ToastProvider>
               {children}
+              <ExportPanel />
             </ToastProvider>
           </LanguageProvider>
         </AuthProvider>

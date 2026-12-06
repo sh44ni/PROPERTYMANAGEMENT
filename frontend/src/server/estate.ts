@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 import { database, inTransaction } from './db';
 import { bodyObject, data, fail, intId, noContent } from './http';
 import {
-  addFilter, addSearch, businessDate, countDays, dateOnly, find, insert, listPayload,
+  addFilter, addSearch, businessDate, countDays, dateOnly, find, insert, listPayload, pageDetails,
   nextCode, number, parseList, pick, remove, requiredText, rows, textValue, toClient, update, whereSql, yearPrefix,
 } from './records';
 import type { Database, Filters, Row } from './records';
@@ -136,6 +136,93 @@ function estateFilters(table: Estate, query: URLSearchParams) {
   return filters;
 }
 
+const directoryFilters = {
+  customers: { nationality: 'nationality' },
+  properties: { type: 'type', listingType: 'listing_type', status: 'status', projectId: 'project_id' },
+};
+
+function directorySearch(filters: Filters, q: URLSearchParams, fields: string[]) {
+  const search = q.get('search')?.trim();
+  if (!search) return;
+  addFilter(filters, '(' + fields.map((field) => "strpos(lower(coalesce(" + field + ",'')), lower(?)) > 0").join(' OR ') + ')', search);
+}
+
+async function directory(request: NextRequest, table: 'customers' | 'properties') {
+  const q = request.nextUrl.searchParams;
+  const { page, pageSize } = pageDetails(q, false, true);
+  const isCustomer = table === 'customers';
+  const filters: Filters = { where: [], values: isCustomer ? [businessDate()] : [] };
+  for (const [key, field] of Object.entries(directoryFilters[table])) {
+    const value = q.get(key);
+    if (value) addFilter(filters, field + ' = ?', key === 'projectId' ? intId(value) : value);
+  }
+
+  const view = q.get('view');
+  if (isCustomer && view) {
+    if (view === 'buyer') filters.where.push('purchases > 0');
+    else if (view === 'seller') filters.where.push('is_seller');
+    else addFilter(filters, 'category = ?', view);
+  }
+
+  directorySearch(filters, q, isCustomer
+    ? ['full_name', 'code', 'phone', 'email', 'id_number_1', 'property_name']
+    : ['name', 'code', 'unit_number', 'project_name', 'owner_name']);
+
+  const customers = `
+    SELECT e.id, e.full_name, e.code, e.phone, e.email, e.id_number_1, e.nationality,
+      p.name AS property_name, r.monthly_rent, b.count AS purchases, s.seller AS is_seller,
+      CASE WHEN r.id IS NULL OR r.status IN ('paid','payment_completed','completed') THEN 0
+        ELSE greatest(0, $1::date - coalesce(r.paid_until,r.lease_start)) END AS days_overdue,
+      CASE WHEN r.id IS NOT NULL THEN
+        CASE WHEN r.status IN ('paid','payment_completed','completed') OR r.paid_until >= $1::date THEN 'paid_tenant'
+          WHEN $1::date - coalesce(r.paid_until,r.lease_start) > 14 THEN 'overdue_tenant' ELSE 'unpaid_tenant' END
+        WHEN b.count > 0 THEN 'buyer' WHEN s.seller THEN 'seller' ELSE 'lead' END AS category
+    FROM customers e
+    LEFT JOIN LATERAL (
+      SELECT id, status, property_id, monthly_rent, paid_until, lease_start FROM rentals
+      WHERE customer_id=e.id AND lower(coalesce(status,'')) <> 'terminated' ORDER BY id DESC LIMIT 1
+    ) r ON true
+    LEFT JOIN properties p ON p.id=r.property_id
+    LEFT JOIN LATERAL (
+      SELECT count(*) AS count FROM sale_contracts
+      WHERE buyer_id=e.id OR lower(trim(buyer_name))=lower(trim(e.full_name))
+    ) b ON true
+    CROSS JOIN LATERAL (
+      SELECT EXISTS (SELECT 1 FROM sale_contracts WHERE lower(trim(seller_name))=lower(trim(e.full_name))) AS seller
+    ) s`;
+  const properties = `SELECT e.id, e.name, e.code, e.unit_number, e.project_id, e.area_sqm, e.price, e.status,
+    e.listing_type, e.type, p.name AS project_name, o.full_name AS owner_name
+    FROM properties e LEFT JOIN projects p ON p.id=e.project_id LEFT JOIN owners o ON o.id=e.owner_id`;
+  const sort = q.get('sort') ?? '';
+  const order = (isCustomer
+    ? ({ name_asc: 'lower(full_name), ', purchased_desc: 'purchases DESC, ',
+      rent_desc: 'monthly_rent DESC NULLS LAST, ', overdue_desc: 'days_overdue DESC, ' } as Record<string, string>)[sort]
+    : ({ name_asc: 'lower(name), ', price_desc: 'price DESC, ', price_asc: 'price ASC, ',
+      area_desc: 'area_sqm DESC, ' } as Record<string, string>)[sort]) ?? '';
+  // Only predefined sort keys become part of the SQL text.
+  const requestedSort = ['name_asc', 'purchased_desc', 'rent_desc', 'overdue_desc', 'price_desc', 'price_asc', 'area_desc'].includes(sort) ? order : '';
+  const summaries = isCustomer
+    ? "count(*) FILTER (WHERE purchases > 0)::int AS buyers, count(*) FILTER (WHERE is_seller)::int AS sellers,"
+      + " count(*) FILTER (WHERE category='paid_tenant')::int AS paid, count(*) FILTER (WHERE category='unpaid_tenant')::int AS unpaid,"
+      + " count(*) FILTER (WHERE category='overdue_tenant')::int AS overdue, count(*) FILTER (WHERE category='lead')::int AS lead"
+    : "count(*) FILTER (WHERE status='Available')::int AS available, count(*) FILTER (WHERE status='Rented')::int AS rented,"
+      + " count(*) FILTER (WHERE status='Sold')::int AS sold, coalesce(sum(price) FILTER (WHERE listing_type='Rent'),0) AS rent_potential,"
+      + " count(*) FILTER (WHERE listing_type='Rent')::int AS rental_units, count(*) FILTER (WHERE type='Apartment')::int AS apartments,"
+      + " count(*) FILTER (WHERE type='Villa')::int AS villas, count(*) FILTER (WHERE type='Shop')::int AS shops";
+  const limit = filters.values.length + 1;
+  const [result] = await rows(
+    'WITH profiles AS MATERIALIZED (' + (isCustomer ? customers : properties) + '), filtered AS (SELECT * FROM profiles' + whereSql(filters) + ')'
+    + ' SELECT array(SELECT id FROM filtered ORDER BY ' + requestedSort + 'id DESC LIMIT $' + limit + ' OFFSET $' + (limit + 1) + ') AS ids,'
+    + ' (SELECT count(*)::int FROM filtered) AS total,'
+    + ' (SELECT row_to_json(summary) FROM (SELECT count(*)::int AS all, ' + summaries + ' FROM profiles) summary) AS overview',
+    [...filters.values, pageSize, ((page ?? 1) - 1) * pageSize],
+  );
+  const ids = result.ids as number[];
+  const records = ids.length ? await rows(estate[table].select + ' WHERE e.id=ANY($1::int[])'
+    + ' ORDER BY array_position($1::int[],e.id)', [ids]) : [];
+  return data({ items: await serialize(table, records), total: result.total, overview: toClient(result.overview as Row) });
+}
+
 export async function singleEstate(table: Estate, id: number, executor?: Database) {
   const records = await rows(estate[table].select + ' WHERE e.id = $1', [id], executor);
   if (!records.length) fail(404, 'Record not found');
@@ -172,15 +259,40 @@ function estateBody(table: Estate, body: Row, create: boolean) {
 
 export async function estateRoute(request: NextRequest, table: Estate, args: string[]) {
   const [rawId, nested, extra] = args;
+  if (rawId === 'directory' && !nested && request.method === 'GET' && (table === 'customers' || table === 'properties')) {
+    return directory(request, table);
+  }
   if (table === 'properties' && rawId === 'register-building' && !nested && request.method === 'POST') {
     return registerBuilding(await bodyObject(request));
   }
   if (!rawId && request.method === 'GET') {
     const q = request.nextUrl.searchParams;
     const filters = estateFilters(table, q);
-    const records = await rows(estate[table].select + whereSql(filters) + ' ORDER BY ' + estate[table].order, filters.values);
-    let items = await serialize(table, records);
+    const compact = q.get('compact');
+    if (compact === '1' || (table === 'customers' && compact === 'contract')) {
+      const columns = {
+        customers: compact === 'contract' ? 'id, code, full_name, phone, email, id_number_1, id_number_2, address' : 'id, code, full_name',
+        owners: 'id, code, full_name', projects: 'id, code, name',
+        properties: 'id, code, name, unit_number, project_id, owner_id',
+      }[table];
+      const records = await rows('SELECT ' + columns + ' FROM ' + table + ' e' + whereSql(filters)
+        + ' ORDER BY ' + estate[table].order, filters.values);
+      return data(records.map(toClient));
+    }
     const category = table === 'customers' && q.get('category');
+    const { page, pageSize } = pageDetails(q, table === 'properties');
+    const from = whereSql(filters);
+    const ordered = estate[table].select + from + ' ORDER BY ' + estate[table].order;
+    if (page && !category) {
+      const [records, [count]] = await Promise.all([
+        rows(ordered + ' LIMIT $' + (filters.values.length + 1) + ' OFFSET $' + (filters.values.length + 2),
+          [...filters.values, pageSize, (page - 1) * pageSize]),
+        rows('SELECT count(*) AS total FROM ' + table + ' e' + from, filters.values),
+      ]);
+      return NextResponse.json({ data: await serialize(table, records), total: Number(count.total), page, pageSize });
+    }
+    const records = await rows(ordered, filters.values);
+    let items = await serialize(table, records);
     if (category) items = items.filter((item) => item.stakeholderCategory === category);
     return NextResponse.json(listPayload(items, q, { aliases: table === 'properties' }));
   }
@@ -293,6 +405,21 @@ async function registerBuilding(body: Row) {
       data: properties, totalCreated: properties.length, project: { id: project.id, name: project.name, code: project.code },
     }, { status: 201 });
   });
+}
+
+export async function dashboardListings() {
+  const [properties, rentals] = await Promise.allSettled([
+    rows(estate.properties.select + " WHERE lower(e.status) = 'available' ORDER BY e.id DESC LIMIT 6")
+      .then((records) => serialize('properties', records)),
+    rows(rentalSelect + " WHERE lower(coalesce(r.status, '')) <> 'terminated'"
+      + ' AND (r.paid_until IS NOT NULL OR r.lease_start IS NOT NULL)'
+      + ' AND (r.paid_until IS NULL OR r.paid_until < $1::date) ORDER BY r.id DESC LIMIT 5', [businessDate()])
+      .then((records) => records.map(rentalOutput)),
+  ]);
+  return {
+    properties: properties.status === 'fulfilled' ? properties.value : null,
+    rentals: rentals.status === 'fulfilled' ? rentals.value : null,
+  };
 }
 
 function rentalOutput(row: Row) {

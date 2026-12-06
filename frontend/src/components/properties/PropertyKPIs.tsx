@@ -6,7 +6,10 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import type { Property } from '@/types';
 import styles from './PropertyKPIs.module.css';
 
+import type { PropertyCounts } from '@/types/api';
+
 interface PropertyKPIsProps {
+  overview?: PropertyCounts;
   properties: Property[];
   statusFilter: string;
   onStatusFilterChange: (status: string) => void;
@@ -14,30 +17,31 @@ interface PropertyKPIsProps {
 
 export function PropertyKPIs({
   properties,
+  overview,
   statusFilter,
   onStatusFilterChange,
 }: PropertyKPIsProps) {
   const { lang } = useLanguage();
   const isAr = lang === 'ar';
 
-  const total = properties.length;
-  const available = properties.filter((p) => p.status === 'Available').length;
-  const rented = properties.filter((p) => p.status === 'Rented').length;
-  const sold = properties.filter((p) => p.status === 'Sold').length;
+  const total = overview?.all ?? properties.length;
+  const available = overview?.available ?? properties.filter((p) => p.status === 'Available').length;
+  const rented = overview?.rented ?? properties.filter((p) => p.status === 'Rented').length;
+  const sold = overview?.sold ?? properties.filter((p) => p.status === 'Sold').length;
 
   // Monthly potential rent
-  const totalRentPotential = properties
+  const totalRentPotential = overview?.rentPotential ?? properties
     .filter((p) => p.listingType === 'Rent')
     .reduce((sum, p) => sum + (p.price || 0), 0);
 
   // Occupancy rate calculation
-  const rentalUnits = properties.filter((p) => p.listingType === 'Rent').length;
+  const rentalUnits = overview?.rentalUnits ?? properties.filter((p) => p.listingType === 'Rent').length;
   const occupancyRate = rentalUnits > 0 ? Math.round((rented / rentalUnits) * 100) : 0;
 
   // Breakdown of types
-  const apartmentsCount = properties.filter((p) => p.type === 'Apartment').length;
-  const villasCount = properties.filter((p) => p.type === 'Villa').length;
-  const shopsCount = properties.filter((p) => p.type === 'Shop').length;
+  const apartmentsCount = overview?.apartments ?? properties.filter((p) => p.type === 'Apartment').length;
+  const villasCount = overview?.villas ?? properties.filter((p) => p.type === 'Villa').length;
+  const shopsCount = overview?.shops ?? properties.filter((p) => p.type === 'Shop').length;
 
   return (
     <div className={styles.grid}>

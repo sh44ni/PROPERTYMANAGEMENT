@@ -58,3 +58,17 @@ Select the Other framework preset for the placeholder. Vercel serves its `public
 Allow `https://system.telalalbidaya.com` in R2 CORS for signed browser transfers. The admin browser calls the same-origin Telal API for sign-in and application data, and uses signed R2 URLs for file transfers. Telal calls the Projekts PDF renderer at `https://control.projektsvision.com` and stores rendered PDFs in R2.
 
 At cutover, pause writes on the existing Telal VPS, take a fresh SQLite snapshot and upload manifest, import into an empty Neon target, and reconcile changed R2 objects before enabling writes on Vercel. The December 6, 2026 10:21 a.m. PKT snapshot is available for staging. Add the domain-specific DNS records shown by Vercel after assigning each hostname to its own project.
+
+## Serverless optimization rollout
+
+On an existing database, apply the following migrations in order on a direct PostgreSQL connection. Run the concurrent index statements outside a transaction. They are additive and can be applied before the app is deployed.
+
+1. `db/003-query-indexes.sql` adds indexes for the paged lists and customer matches.
+2. `db/004-pdf-export-jobs.sql` creates the authenticated export job table. The runtime database role needs SELECT, INSERT, and UPDATE on this table.
+3. `db/005-invoice-number-uniqueness.sql` enforces invoice-number uniqueness. Check existing data with `SELECT tax_invoice_no, count(*) FROM transactions WHERE tax_invoice_no IS NOT NULL AND tax_invoice_no <> '' GROUP BY tax_invoice_no HAVING count(*) > 1;` and reconcile duplicates before running the migration. If a concurrent index build fails, inspect its validity before retrying.
+
+On a fresh database, run these after the SQLite import or after applying the first two schema files. Rehearse migrations and rollback on a separate Neon branch. Confirm that invoice totals and the seven PDF document types match before production rollout.
+
+The PostgreSQL workflow tests run in CI against an empty service database. Set `TELAL_TEST_DATABASE_URL` to an empty loopback PostgreSQL database to run them locally with `npm test`.
+
+Until the job table and its grants are in place, PDF exports use the existing synchronous renderer and still download in the app. Applying the migration enables persistent PDF job progress automatically. PDF export jobs use Next.js `after` during the function's configured duration. If a job outlives its lease or the renderer fails, resubmitting the same export can reclaim the job. Direct downloads use short-lived, attachment-signed R2 URLs. Review database pool wait, Vercel function usage, and Neon compute and transfer from the protected staging deployment.

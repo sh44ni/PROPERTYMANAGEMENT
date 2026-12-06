@@ -1,6 +1,6 @@
 'use client';
 
-import { openStoredPdf } from '@/lib/pdf/pdfClient';
+import { downloadPdf } from '@/lib/pdf/pdfClient';
 import { useEffect, useMemo } from 'react';
 import { Printer, X, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -255,18 +255,7 @@ export function PrintableTaxInvoiceModal({
 
   if (!open || !data) return null;
 
-  const handlePrint = () => {
-    const win = window.open('', '_blank');
-    if (!win) {
-      alert('Please allow popups to print this invoice.');
-      return;
-    }
-    if (openStoredPdf(win, 'tax-invoice', html, 'tax-invoice.pdf')) return;
-    win.document.write(html);
-    win.document.close();
-    win.focus();
-    setTimeout(() => win.print(), 500);
-  };
+  const handlePrint = () => { void downloadPdf('tax-invoice', html, 'tax-invoice.pdf'); };
 
   return (
     <div className={styles.overlay} onClick={onClose}>

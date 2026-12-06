@@ -1,6 +1,6 @@
 'use client';
 
-import { openStoredPdf } from '@/lib/pdf/pdfClient';
+import { downloadPdf } from '@/lib/pdf/pdfClient';
 
 import { useState } from 'react';
 import { Search, AlertTriangle } from 'lucide-react';
@@ -124,8 +124,7 @@ export default function ReportsPage() {
   );
 
   const handlePrint = () => {
-    const win = window.open('', '_blank', 'width=1100,height=900');
-    if (!win || !data) return;
+    if (!data) return;
 
     const gold = '#cea26e';
     const tabLabels: Record<Tab, string> = {
@@ -200,11 +199,7 @@ export default function ReportsPage() {
       <p>${escapeHtml(tabLabels[activeTab])} &nbsp;|&nbsp; ${isAr ? 'تاريخ الطباعة:' : 'Printed:'} ${escapeHtml(new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}))}</p></div>
       ${body}
     </body></html>`;
-    if (openStoredPdf(win, 'report', html, activeTab + '-report.pdf')) return;
-    win.document.write(html);
-    win.document.close();
-    win.focus();
-    setTimeout(() => { win.print(); }, 500);
+    void downloadPdf('report', html, activeTab + '-report.pdf');
   };
 
   const handleExportExcel = () => {

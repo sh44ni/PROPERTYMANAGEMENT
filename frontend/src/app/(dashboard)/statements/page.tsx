@@ -1,6 +1,6 @@
 'use client';
 
-import { openStoredPdf } from '@/lib/pdf/pdfClient';
+import { downloadPdf } from '@/lib/pdf/pdfClient';
 
 import { useState, useMemo } from 'react';
 import {
@@ -8,6 +8,7 @@ import {
   FileText, Calendar, Loader
 } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
+import { readStatementTransactions, transactionPeriod } from '@/lib/transactionReads';
 import { useToast } from '@/hooks/useToast';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Input } from '@/components/ui/Input';
@@ -15,20 +16,10 @@ import { ExportActions } from '@/components/ui/ExportActions';
 import { exportToExcel } from '@/lib/exportUtils';
 import { formatDate } from '@/lib/formatters';
 import { escapeHtml } from '@/lib/pdf/htmlEscape';
+import type { Transaction } from '@/types';
 import styles from './page.module.css';
 
-interface Transaction {
-  id: number;
-  transactionNo: string;
-  category: 'income' | 'expense';
-  type: string;
-  amount: number;
-  paidBy: string;
-  paymentMethod: string;
-  date: string;
-  description?: string;
-  status?: string;
-}
+
 
 const TYPE_LABELS_EN: Record<string, string> = {
   rent_payment: 'Rent Payment',
@@ -113,7 +104,10 @@ export default function StatementsPage() {
   const [startDate, setStartDate] = useState('2020-01-01');
   const [endDate, setEndDate] = useState(today);
 
-  const { data: transactions, isLoading } = useApi<Transaction[]>('/transactions');
+  const periodQuery = transactionPeriod(startDate, endDate).toString();
+  const { data: transactions, isLoading } = useApi<Transaction[]>(
+    'period=1&' + periodQuery, [], readStatementTransactions,
+  );
 
   // Client-side date filter + exclude cancelled
   const filtered = useMemo(() => {
@@ -156,12 +150,6 @@ export default function StatementsPage() {
 
   const handlePrint = () => {
     try {
-      const printWindow = window.open('', '_blank');
-      if (!printWindow) {
-        toast({ type: 'error', message: isAr ? 'يرجى السماح بالنوافذ المنبثقة للطباعة' : 'Please allow popups to print' });
-        return;
-      }
-
       const incomeList = filtered.filter((t) => t.category === 'income' && t.status !== 'cancelled');
       const expenseList = filtered.filter((t) => t.category === 'expense' && t.status !== 'cancelled');
 
@@ -299,14 +287,9 @@ export default function StatementsPage() {
 </body>
 </html>`;
 
-      if (openStoredPdf(printWindow, 'statement', html, 'statement.pdf')) return;
-      printWindow.document.write(html);
-      printWindow.document.close();
-      setTimeout(() => {
-        printWindow.print();
-      }, 500);
+      void downloadPdf('statement', html, 'statement.pdf');
     } catch {
-      toast({ type: 'error', message: isAr ? 'فشل فتح نافذة الطباعة' : 'Failed to open print dialog' });
+      toast({ type: 'error', message: isAr ? 'تعذّر تجهيز كشف الحساب' : 'Could not prepare the statement' });
     }
   };
 

@@ -5,6 +5,10 @@ import {
   Building2, Plus, Search, LayoutGrid, List
 } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
+import { readDirectory } from '@/lib/directory';
+import { filterByDateRange } from '@/lib/exportUtils';
+import { Pagination } from '@/components/ui/Pagination';
+import type { DirectoryPage, PropertyCounts } from '@/types/api';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/hooks/useToast';
@@ -61,13 +65,22 @@ export default function PropertiesPage() {
   // View mode
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
 
+  const [page, setPage] = useState(1);
+  const [preparingExport, setPreparingExport] = useState(false);
+  const pageSize = 50;
   // Filters & Sorting
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [typeFilter, setTypeFilter] = useState('');
-  const [listingFilter, setListingFilter] = useState('');
-  const [projectFilter, setProjectFilter] = useState('');
-  const [sortBy, setSortBy] = useState('newest');
+  const [search, updateSearch] = useState('');
+  const setSearch = (value: string) => { setPage(1); updateSearch(value); };
+  const [statusFilter, updateStatusFilter] = useState('');
+  const setStatusFilter = (value: string) => { setPage(1); updateStatusFilter(value); };
+  const [typeFilter, updateTypeFilter] = useState('');
+  const setTypeFilter = (value: string) => { setPage(1); updateTypeFilter(value); };
+  const [listingFilter, updateListingFilter] = useState('');
+  const setListingFilter = (value: string) => { setPage(1); updateListingFilter(value); };
+  const [projectFilter, updateProjectFilter] = useState('');
+  const setProjectFilter = (value: string) => { setPage(1); updateProjectFilter(value); };
+  const [sortBy, updateSortBy] = useState('newest');
+  const setSortBy = (value: string) => { setPage(1); updateSortBy(value); };
   const debouncedSearch = useDebounce(search, 300);
 
   // Dialog State
@@ -84,12 +97,16 @@ export default function PropertiesPage() {
   const [viewerTitle, setViewerTitle] = useState('');
 
   // API Data
-  const {
-    data: properties,
-    isLoading,
-    error,
-    refetch,
-  } = useApi<Property[]>('/properties');
+  const serverless = process.env.NEXT_PUBLIC_TELAL_SERVERLESS === 'true';
+  const paged = serverless && viewMode !== 'building';
+  const filterQuery = new URLSearchParams({ search: debouncedSearch, status: statusFilter, type: typeFilter, listingType: listingFilter, projectId: projectFilter, sort: sortBy });
+  const directory = useApi<DirectoryPage<Property, PropertyCounts>>(paged
+    ? '/properties/directory?' + filterQuery + '&page=' + page + '&page_size=' + pageSize
+    : null);
+  const legacy = useApi<Property[]>(paged ? null : '/properties');
+  const { isLoading, error, refetch } = paged ? directory : legacy;
+  const properties = paged ? directory.data?.items ?? null : legacy.data;
+  const overview = paged ? directory.data?.overview : undefined;
 
   const { data: projects, refetch: refetchProjects } = useApi<Project[]>('/projects');
   const { data: owners, refetch: refetchOwners } = useApi<Owner[]>('/owners');
@@ -107,6 +124,7 @@ export default function PropertiesPage() {
 
   // Status counts
   const statusCounts = useMemo(() => {
+    if (overview) return overview;
     const all = properties ?? [];
     return {
       all: all.length,
@@ -114,10 +132,11 @@ export default function PropertiesPage() {
       rented: all.filter((p) => p.status === 'Rented').length,
       sold: all.filter((p) => p.status === 'Sold').length,
     };
-  }, [properties]);
+  }, [properties, overview]);
 
   // Filter & Sort
   const filtered = useMemo(() => {
+    if (paged) return properties ?? [];
     let list = (properties ?? []).filter((p) => {
       // Search
       if (debouncedSearch) {
@@ -170,6 +189,7 @@ export default function PropertiesPage() {
 
     return list;
   }, [
+    paged,
     properties,
     debouncedSearch,
     statusFilter,
@@ -224,6 +244,21 @@ export default function PropertiesPage() {
   );
 
   // Export to Excel & PDF
+  async function exportRecords(format: 'excel' | 'pdf', items?: Property[], period?: ExportPeriodRange) {
+    const action = format === 'excel' ? handleExportExcel : handleExportPdf;
+    if (!paged) { action(items, period); return; }
+    if (preparingExport) return;
+    setPreparingExport(true);
+    try {
+      const rows = await readDirectory<Property>('/properties/directory', filterQuery);
+      await action(filterByDateRange(rows, (item) => item.createdAt, period?.startDate, period?.endDate), period);
+    } catch {
+      toast({ type: 'error', message: isAr ? 'تعذّر تجهيز السجلات للتصدير' : 'Could not prepare the records. Try exporting again.' });
+    } finally {
+      setPreparingExport(false);
+    }
+  }
+
   const handleExportExcel = (itemsToExport: Property[] = filtered, period?: ExportPeriodRange) => {
     if (!itemsToExport.length) {
       toast({ type: 'error', message: isAr ? 'لا توجد عقارات لتصديرها' : 'No properties to export' });
@@ -308,7 +343,7 @@ export default function PropertiesPage() {
         <div className={styles.headerLeft}>
           <h1 className="text-display">{isAr ? 'إدارة العقارات والوحدات' : 'Properties'}</h1>
           {properties && (
-            <span className={styles.count}>{properties.length}</span>
+            <span className={styles.count}>{statusCounts.all}</span>
           )}
         </div>
 
@@ -316,8 +351,10 @@ export default function PropertiesPage() {
           <ExportActions
             items={filtered}
             dateExtractor={(p) => p.createdAt}
-            onExportExcel={handleExportExcel}
-            onExportPdf={handleExportPdf}
+            serverFiltered={paged}
+            disabled={preparingExport || isLoading || Boolean(error)}
+            onExportExcel={(items, period) => void exportRecords('excel', items, period)}
+            onExportPdf={(items, period) => void exportRecords('pdf', items, period)}
             modalTitle={isAr ? 'تحديد فترة تصدير دليل العقارات' : 'Select Properties Export Time Period'}
           />
 
@@ -346,6 +383,7 @@ export default function PropertiesPage() {
       {/* ── Executive Property KPIs Ribbon ── */}
       <PropertyKPIs
         properties={properties ?? []}
+        overview={overview}
         statusFilter={statusFilter}
         onStatusFilterChange={setStatusFilter}
       />
@@ -589,7 +627,9 @@ export default function PropertiesPage() {
         />
       )}
 
-      {/* ── Dialogs ── */}
+      {paged && <Pagination page={page} total={directory.data?.total ?? 0} pageSize={pageSize} loading={isLoading} onChange={setPage} />}
+
+      {/* Dialogs */}
       <PropertyDialog
         open={dialogOpen}
         onClose={() => {

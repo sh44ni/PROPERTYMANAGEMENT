@@ -26,7 +26,8 @@ export function middleware(request: NextRequest) {
   const isAuthOnlyPublic = AUTH_ONLY_PUBLIC_ROUTES.some((r) => pathname.startsWith(r));
 
   // Require signed backend access_token cookie; never trust unsigned telal_session alone
-  if (!accessToken && !isAuthOnlyPublic) {
+  const canRefresh = process.env.NEXT_PUBLIC_TELAL_SERVERLESS === 'true' && request.cookies.has('refresh_token');
+  if (!accessToken && !canRefresh && !isAuthOnlyPublic) {
     const response = NextResponse.redirect(new URL('/login', request.url));
     if (request.cookies.has('telal_session')) {
       response.cookies.delete('telal_session');
@@ -55,6 +56,6 @@ export const config = {
      * - favicon.ico, favicon.svg
      * - public files with extensions (.svg, .png, .jpg, .jpeg, .webp, .ico)
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)',
+    '/((?!api(?:/|$)|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)',
   ],
 };

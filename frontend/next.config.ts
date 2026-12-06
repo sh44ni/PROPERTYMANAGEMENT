@@ -18,18 +18,7 @@ const nextConfig: NextConfig = {
       },
     ], afterFiles: [], fallback: [] };
   },
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'http',
-        hostname: '**',
-      },
-      {
-        protocol: 'https',
-        hostname: '**',
-      },
-    ],
-  },
+
 };
 
 export default nextConfig;

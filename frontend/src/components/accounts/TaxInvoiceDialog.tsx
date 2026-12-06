@@ -56,7 +56,7 @@ function TaxInvoiceDialogContent({
   const [ownerTaxNumber, setOwnerTaxNumber] = useState(transaction.ownerTaxNo || '');
   const [tenantTaxNumber, setTenantTaxNumber] = useState(transaction.tenantTaxNo || '');
   const [discount, setDiscount] = useState('0');
-  const [taxRate, setTaxRate] = useState(String(transaction.taxRate || 5));
+  const [taxRate, setTaxRate] = useState(String(transaction.taxRate ?? 5));
   const [saving, setSaving] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [fallbackInvoiceNo] = useState(() => `INV-TAX-${Date.now().toString().slice(-6)}`);
@@ -88,7 +88,7 @@ function TaxInvoiceDialogContent({
         ownerTaxNumber: ownerTaxNumber.trim() || null,
         tenantTaxNumber: tenantTaxNumber.trim() || null,
         discount: parseFloat(discount) || 0,
-        taxRate: parseFloat(taxRate) || 5,
+        taxRate: parseFloat(taxRate) || 0,
       };
 
       await api.post(`/transactions/${transaction.id}/tax-invoice`, payload);

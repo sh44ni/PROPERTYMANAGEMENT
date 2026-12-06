@@ -1,6 +1,6 @@
 'use client';
 
-import { openStoredPdf } from '@/lib/pdf/pdfClient';
+import { downloadPdf } from '@/lib/pdf/pdfClient';
 import { Printer, X, KeyRound, Building } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { buildRentalHTML, buildSaleHTML } from '@/lib/pdf/contractTemplates';
@@ -28,19 +28,7 @@ export function PrintableContractModal({
     ? buildRentalHTML(contract as RentalContract)
     : buildSaleHTML(contract as SaleContract);
 
-  const handlePrint = () => {
-    const win = window.open('', '_blank', 'width=900,height=750,scrollbars=yes');
-    if (!win) {
-      alert('Please allow popups to print this contract.');
-      return;
-    }
-    if (openStoredPdf(win, 'monthlyRent' in contract ? 'rental' : 'sale', html, 'contract.pdf')) return;
-    win.document.write(html);
-    win.document.close();
-    win.focus();
-    // Small delay to let fonts/styles load before printing
-    setTimeout(() => win.print(), 700);
-  };
+  const handlePrint = () => { void downloadPdf(isRental ? 'rental' : 'sale', html, 'contract.pdf'); };
 
   return (
     <div className={styles.overlay} onClick={onClose}>
@@ -56,7 +44,7 @@ export function PrintableContractModal({
           <div className={styles.actions}>
             <Button variant="outline" onClick={handlePrint} style={{ color: '#fff', borderColor: '#555' }}>
               <Printer size={14} />
-              Print / Save PDF
+              Download PDF
             </Button>
             <Button variant="ghost" onClick={onClose} style={{ color: '#fff' }}>
               <X size={16} />

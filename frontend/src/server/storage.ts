@@ -45,9 +45,12 @@ export async function headObject(key: string) {
   }
 }
 
-export async function signRead(key: string) {
+export async function signRead(key: string, downloadFilename?: string) {
   const { bucket, client } = storage();
-  return getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn: 120 });
+  const disposition = downloadFilename ? 'attachment; filename="' + downloadFilename.replace(/[^a-zA-Z0-9_.-]/g, '-') + '"' : undefined;
+  return getSignedUrl(client, new GetObjectCommand({
+    Bucket: bucket, Key: key, ResponseContentDisposition: disposition,
+  }), { expiresIn: 120 });
 }
 
 export async function readObject(key: string, maxBytes: number) {

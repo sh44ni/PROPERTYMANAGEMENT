@@ -73,3 +73,32 @@ export interface UploadResponse {
   filename: string;
   size: number;
 }
+
+export interface LedgerOverview {
+  totalIncome: number;
+  totalExpenses: number;
+  totalPayouts: number;
+  netBalance: number;
+  counts: { all: number; income: number; expense: number; payout: number; invoices: number; cancelled: number };
+}
+
+export interface LedgerPage {
+  items: import('./index').Transaction[];
+  total: number;
+  overview: LedgerOverview;
+}
+
+export interface DirectoryPage<T, Overview> {
+  items: T[];
+  total: number;
+  overview: Overview;
+}
+
+export interface CustomerCounts {
+  all: number; buyers: number; sellers: number; paid: number; unpaid: number; overdue: number; lead: number;
+}
+
+export interface PropertyCounts {
+  all: number; available: number; rented: number; sold: number; rentPotential: number;
+  rentalUnits: number; apartments: number; villas: number; shops: number;
+}

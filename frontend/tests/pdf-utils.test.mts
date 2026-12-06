@@ -3,7 +3,7 @@ import test from 'node:test';
 import { escapeHtml } from '@/lib/pdf/htmlEscape';
 import { buildRentalHTML, buildSaleHTML } from '@/lib/pdf/contractTemplates';
 import { buildImageUrl } from '@/lib/utils';
-import { exportToPdfTable } from '@/lib/exportUtils';
+import { buildPdfTableHtml } from '@/lib/exportUtils';
 import type { RentalContract, SaleContract } from '@/types';
 
 test('escapeHtml escapes special HTML characters and handles nullish/numbers', () => {
@@ -118,35 +118,8 @@ test('buildImageUrl normalizes legacy /uploads, relative keys, and preserves ext
   assert.equal(buildImageUrl('/logo.png'), '/logo.png');
 });
 
-test('exportToPdfTable escapes XSS payloads and sanitizes KPI CSS colors', () => {
-  let capturedHtml = '';
-  const globalObj = globalThis as unknown as {
-    window?: {
-      open: () => {
-        document: {
-          open: () => void;
-          write: (chunk: string) => void;
-          close: () => void;
-        };
-      };
-    };
-  };
-  const prevWindow = globalObj.window;
-
-  globalObj.window = {
-    open: () => ({
-      document: {
-        open: () => {},
-        write: (chunk: string) => {
-          capturedHtml += chunk;
-        },
-        close: () => {},
-      },
-    }),
-  };
-
-  try {
-    exportToPdfTable({
+test('buildPdfTableHtml escapes XSS payloads and sanitizes KPI CSS colors', () => {
+  const capturedHtml = buildPdfTableHtml({
       title: '<script>alert(1)</script>',
       subtitle: '<img src=x onerror=alert(2)>',
       periodLabel: '<b>Q1</b>',
@@ -158,14 +131,7 @@ test('exportToPdfTable escapes XSS payloads and sanitizes KPI CSS colors', () =>
       columns: ['<th-inject>', 'Amount'],
       rows: [['<svg onload=alert(3)>', 500]],
       fileName: 'report"<script>',
-    });
-  } finally {
-    if (prevWindow === undefined) {
-      delete globalObj.window;
-    } else {
-      globalObj.window = prevWindow;
-    }
-  }
+  });
 
   assert.ok(!capturedHtml.includes('<script>alert(1)</script>'));
   assert.ok(!capturedHtml.includes('<img src=x onerror=alert(2)>'));

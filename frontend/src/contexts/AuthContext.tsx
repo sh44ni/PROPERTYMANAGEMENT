@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import type { User } from '@/types';
+import { refreshSession } from '@/lib/apiFetch';
 
 interface AuthContextType {
   user: User | null;
@@ -27,7 +28,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Validate session on mount
   useEffect(() => {
-    fetch('/api/v1/auth/me', { credentials: 'include' })
+    const readSession = () => fetch('/api/v1/auth/me', { credentials: 'include' });
+    readSession()
+      .then(async (res) => {
+        const path = window.location.pathname;
+        const publicPage = ['/login', '/forgot-password', '/reset-password', '/casestudy']
+          .some((page) => path === page || path.startsWith(page + '/'));
+        if (res.status === 401 && !publicPage && await refreshSession()) res = await readSession();
+        return res;
+      })
       .then(async (res) => {
         if (res.ok) {
           const u = await res.json();

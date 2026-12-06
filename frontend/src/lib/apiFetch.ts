@@ -1,19 +1,13 @@
 const serverless = process.env.NEXT_PUBLIC_TELAL_SERVERLESS === 'true';
 const BASE = serverless ? '/api/v1' : process.env.NEXT_PUBLIC_API_URL || '/api/v1';
 
-let isRefreshing = false;
-let refreshQueue: Array<() => void> = [];
+let refreshInFlight: Promise<boolean> | undefined;
 
-async function refreshTokens(): Promise<boolean> {
-  try {
-    const res = await fetch(`${BASE}/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+export function refreshSession() {
+  refreshInFlight ??= fetch(BASE + '/auth/refresh', { method: 'POST', credentials: 'include' })
+    .then((response) => response.ok, () => false)
+    .finally(() => { refreshInFlight = undefined; });
+  return refreshInFlight;
 }
 
 export async function apiFetch<T>(
@@ -27,7 +21,7 @@ export async function apiFetch<T>(
   const cleanBase = BASE.replace(/\/$/, '');
   const url = `${cleanBase}${cleanPath}`;
 
-  const res = await fetch(url, {
+  const send = () => fetch(url, {
     ...options,
     credentials: 'include',
     headers: {
@@ -36,32 +30,17 @@ export async function apiFetch<T>(
     },
   });
 
+  let res = await send();
   if (res.status === 401) {
-    if (isRefreshing) {
-      // Queue this request until refresh completes
-      await new Promise<void>((resolve) => refreshQueue.push(resolve));
-      return apiFetch<T>(path, options);
-    }
-
-    isRefreshing = true;
-    const ok = await refreshTokens();
-    isRefreshing = false;
-
-    // Flush all queued requests
-    refreshQueue.forEach((resolve) => resolve());
-    refreshQueue = [];
-
-    if (!ok) {
+    if (!await refreshSession()) {
       if (typeof window !== 'undefined') {
-        // Clear local cookie session before redirecting to avoid bounce loop
         fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).finally(() => {
           window.location.replace('/login');
         });
       }
       throw new Error('Unauthenticated');
     }
-
-    return apiFetch<T>(path, options);
+    res = await send();
   }
 
   if (!res.ok) {
@@ -86,7 +65,7 @@ export async function apiFetch<T>(
 
 // Convenience methods
 export const api = {
-  get: <T>(path: string) => apiFetch<T>(path),
+  get: <T>(path: string, options?: RequestInit) => apiFetch<T>(path, options),
   post: <T>(path: string, body: unknown) =>
     apiFetch<T>(path, { method: 'POST', body: JSON.stringify(body) }),
   put: <T>(path: string, body: unknown) =>

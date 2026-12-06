@@ -5,6 +5,10 @@ import {
   Users, Plus, Search, LayoutGrid, List
 } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
+import { readDirectory } from '@/lib/directory';
+import { filterByDateRange } from '@/lib/exportUtils';
+import { Pagination } from '@/components/ui/Pagination';
+import type { DirectoryPage, CustomerCounts } from '@/types/api';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/hooks/useToast';
@@ -53,11 +57,18 @@ export default function CustomersPage() {
 
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
 
+  const [page, setPage] = useState(1);
+  const [preparingExport, setPreparingExport] = useState(false);
+  const pageSize = 50;
   // Filters
-  const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
-  const [nationalityFilter, setNationalityFilter] = useState('');
-  const [sortBy, setSortBy] = useState('newest');
+  const [search, updateSearch] = useState('');
+  const setSearch = (value: string) => { setPage(1); updateSearch(value); };
+  const [categoryFilter, updateCategoryFilter] = useState('');
+  const setCategoryFilter = (value: string) => { setPage(1); updateCategoryFilter(value); };
+  const [nationalityFilter, updateNationalityFilter] = useState('');
+  const setNationalityFilter = (value: string) => { setPage(1); updateNationalityFilter(value); };
+  const [sortBy, updateSortBy] = useState('newest');
+  const setSortBy = (value: string) => { setPage(1); updateSortBy(value); };
   const debouncedSearch = useDebounce(search, 300);
 
   // Modals
@@ -82,15 +93,20 @@ export default function CustomersPage() {
   }, []);
 
   // API Data
-  const {
-    data: customers,
-    isLoading,
-    error,
-    refetch,
-  } = useApi<Customer[]>('/customers');
+  const serverless = process.env.NEXT_PUBLIC_TELAL_SERVERLESS === 'true';
+  const paged = serverless;
+  const filterQuery = new URLSearchParams({ search: debouncedSearch, view: categoryFilter, nationality: nationalityFilter, sort: sortBy });
+  const directory = useApi<DirectoryPage<Customer, CustomerCounts>>(paged
+    ? '/customers/directory?' + filterQuery + '&page=' + page + '&page_size=' + pageSize
+    : null);
+  const legacy = useApi<Customer[]>(paged ? null : '/customers');
+  const { isLoading, error, refetch } = paged ? directory : legacy;
+  const customers = paged ? directory.data?.items ?? null : legacy.data;
+  const overview = paged ? directory.data?.overview : undefined;
 
   // Category counts
   const counts = useMemo(() => {
+    if (overview) return overview;
     const all = customers ?? [];
     return {
       all: all.length,
@@ -101,10 +117,11 @@ export default function CustomersPage() {
       overdue: all.filter((c) => c.stakeholderCategory === 'overdue_tenant').length,
       lead: all.filter((c) => c.stakeholderCategory === 'lead').length,
     };
-  }, [customers]);
+  }, [customers, overview]);
 
   // Filtering & Sorting
   const filtered = useMemo(() => {
+    if (paged) return customers ?? [];
     let list = (customers ?? []).filter((c) => {
       // Search
       if (debouncedSearch) {
@@ -162,7 +179,8 @@ export default function CustomersPage() {
     });
 
     return list;
-  }, [customers, debouncedSearch, categoryFilter, nationalityFilter, sortBy]);
+  }, [paged, customers, debouncedSearch, categoryFilter, nationalityFilter, sortBy]);
+
 
   // Handlers
   const handleEdit = useCallback((customer: Customer) => {
@@ -183,6 +201,21 @@ export default function CustomersPage() {
   }, [deleteCustomer, toast, isAr, refetch]);
 
   // Export Excel & PDF
+  async function exportRecords(format: 'excel' | 'pdf', items?: Customer[], period?: ExportPeriodRange) {
+    const action = format === 'excel' ? handleExportExcel : handleExportPdf;
+    if (!paged) { action(items, period); return; }
+    if (preparingExport) return;
+    setPreparingExport(true);
+    try {
+      const rows = await readDirectory<Customer>('/customers/directory', filterQuery);
+      await action(filterByDateRange(rows, (item) => item.createdAt || item.paidUntil, period?.startDate, period?.endDate), period);
+    } catch {
+      toast({ type: 'error', message: isAr ? 'تعذّر تجهيز السجلات للتصدير' : 'Could not prepare the records. Try exporting again.' });
+    } finally {
+      setPreparingExport(false);
+    }
+  }
+
   const handleExportExcel = (itemsToExport: Customer[] = filtered, period?: ExportPeriodRange) => {
     if (!itemsToExport.length) {
       toast({ type: 'error', message: isAr ? 'لا توجد جهات اتصال لتصديرها' : 'No customers to export' });
@@ -258,7 +291,7 @@ export default function CustomersPage() {
         <div className={styles.headerLeft}>
           <h1 className="text-display">{isAr ? 'العملاء والمستأجرون' : 'Customers & Stakeholders'}</h1>
           {customers && (
-            <span className={styles.count}>{customers.length}</span>
+            <span className={styles.count}>{counts.all}</span>
           )}
         </div>
 
@@ -266,8 +299,10 @@ export default function CustomersPage() {
           <ExportActions
             items={filtered}
             dateExtractor={(c) => c.createdAt || c.paidUntil}
-            onExportExcel={handleExportExcel}
-            onExportPdf={handleExportPdf}
+            serverFiltered={paged}
+            disabled={preparingExport || isLoading || Boolean(error)}
+            onExportExcel={(items, period) => void exportRecords('excel', items, period)}
+            onExportPdf={(items, period) => void exportRecords('pdf', items, period)}
             modalTitle={isAr ? 'تحديد فترة تصدير دليل العملاء' : 'Select Customers Export Time Period'}
           />
 
@@ -286,6 +321,7 @@ export default function CustomersPage() {
       {/* ── Stakeholders Executive KPIs Ribbon ── */}
       <CustomerKPIs
         customers={customers ?? []}
+        overview={overview}
         selectedCategory={categoryFilter}
         onSelectCategory={setCategoryFilter}
       />
@@ -493,7 +529,9 @@ export default function CustomersPage() {
         />
       )}
 
-      {/* ── Modals & Dialogs ── */}
+      {paged && <Pagination page={page} total={directory.data?.total ?? 0} pageSize={pageSize} loading={isLoading} onChange={setPage} />}
+
+      {/* Modals & Dialogs */}
       <CustomerDialog
         open={dialogOpen}
         onClose={() => {

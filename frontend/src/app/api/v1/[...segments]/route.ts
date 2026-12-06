@@ -23,9 +23,12 @@ async function handle(request: NextRequest, context: RouteContext) {
       fail(404, 'API route not found');
     }
 
+    const authStart = performance.now();
     const user = await getServerlessUser(request.cookies.get('access_token')?.value);
+    const authMs = performance.now() - authStart;
     if (!user) fail(401, 'Not authenticated');
     if (request.method !== 'GET' && request.method !== 'HEAD') requireSameOrigin(request);
+    const routeStart = performance.now();
     let response;
     switch (section) {
       case 'projects':
@@ -69,6 +72,11 @@ async function handle(request: NextRequest, context: RouteContext) {
         break;
     }
     if (!response) fail(404, 'API route not found');
+    const routeMs = performance.now() - routeStart;
+    response.headers.set('Server-Timing', 'auth;dur=' + authMs.toFixed(1) + ', route;dur=' + routeMs.toFixed(1));
+    if (routeMs + authMs > 1_000) {
+      console.warn('Slow Telal API request', { section, method: request.method, authMs: Math.round(authMs), routeMs: Math.round(routeMs) });
+    }
     response.headers.set('Cache-Control', 'private, no-store');
     return response;
   } catch (error) {

@@ -1,25 +1,24 @@
 'use client';
 
 import { useState, useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Wallet, Plus, Search, LayoutGrid, List,
   Printer, FileText, Ban,
   ArrowUpRight, ArrowDownRight, UserCheck
 } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
+import { readTransactions, transactionPeriod } from '@/lib/transactionReads';
+import type { LedgerPage } from '@/types/api';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useToast } from '@/hooks/useToast';
 import { Button } from '@/components/ui/Button';
+import { Pagination } from '@/components/ui/Pagination';
 import { Select } from '@/components/ui/Select';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ImageViewer } from '@/components/ui/ImageViewer';
 import { AccountKPIs } from '@/components/accounts/AccountKPIs';
-import { TransactionDialog } from '@/components/accounts/TransactionDialog';
-import { OwnerPaymentDialog } from '@/components/accounts/OwnerPaymentDialog';
-import { TaxInvoiceDialog } from '@/components/accounts/TaxInvoiceDialog';
-import { ReceiptVoucherModal } from '@/components/accounts/ReceiptVoucherModal';
-import { CancelTransactionDialog } from '@/components/accounts/CancelTransactionDialog';
 import { TransactionTableView } from '@/components/accounts/TransactionTableView';
 import { ExportActions } from '@/components/ui/ExportActions';
 import type { ExportPeriodRange } from '@/components/ui/ExportPeriodModal';
@@ -27,6 +26,12 @@ import { exportToExcel, exportToPdfTable } from '@/lib/exportUtils';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import type { Transaction, Project, Property, Customer, Owner } from '@/types';
 import styles from './page.module.css';
+
+const TransactionDialog = dynamic(() => import('@/components/accounts/TransactionDialog').then((module) => module.TransactionDialog), { ssr: false });
+const OwnerPaymentDialog = dynamic(() => import('@/components/accounts/OwnerPaymentDialog').then((module) => module.OwnerPaymentDialog), { ssr: false });
+const TaxInvoiceDialog = dynamic(() => import('@/components/accounts/TaxInvoiceDialog').then((module) => module.TaxInvoiceDialog), { ssr: false });
+const ReceiptVoucherModal = dynamic(() => import('@/components/accounts/ReceiptVoucherModal').then((module) => module.ReceiptVoucherModal), { ssr: false });
+const CancelTransactionDialog = dynamic(() => import('@/components/accounts/CancelTransactionDialog').then((module) => module.CancelTransactionDialog), { ssr: false });
 
 type ViewMode = 'grid' | 'table';
 
@@ -45,7 +50,14 @@ export default function AccountsPage() {
 
   // Filters
   const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
+  const [categoryFilter, setCategory] = useState('');
+  const [page, setPage] = useState(1);
+  const [preparingExport, setPreparingExport] = useState(false);
+  const setCategoryFilter = (category: string) => {
+    setPage(1);
+    setCategory(category);
+  };
+  const pageSize = 50;
   const [paymentMethodFilter, setPaymentMethodFilter] = useState('');
   const [sortBy, setSortBy] = useState('newest');
   const debouncedSearch = useDebounce(search, 300);
@@ -68,20 +80,27 @@ export default function AccountsPage() {
   const [viewerImage, setViewerImage] = useState<string[]>([]);
 
   // API Data
-  const {
-    data: transactions,
-    isLoading,
-    error,
-    refetch,
-  } = useApi<Transaction[]>('/transactions');
-
-  const { data: projects } = useApi<Project[]>('/projects');
-  const { data: properties } = useApi<Property[]>('/properties');
-  const { data: customers } = useApi<Customer[]>('/customers');
-  const { data: owners } = useApi<Owner[]>('/owners');
+  const serverless = process.env.NEXT_PUBLIC_TELAL_SERVERLESS === 'true';
+  const filters = useMemo(() => new URLSearchParams({
+    search: debouncedSearch, view: categoryFilter, paymentMethod: paymentMethodFilter, sort: sortBy,
+  }), [debouncedSearch, categoryFilter, paymentMethodFilter, sortBy]);
+  const ledger = useApi<LedgerPage>(serverless
+    ? '/transactions/ledger?' + filters + '&page=' + page + '&page_size=' + pageSize
+    : null);
+  const legacy = useApi<Transaction[]>(serverless ? null : '/transactions');
+  const { isLoading, error, refetch } = serverless ? ledger : legacy;
+  const transactions = legacy.data;
+  const overview = ledger.data?.overview;
+  const requestLookups = transactionDialogOpen || ownerPaymentDialogOpen;
+  const compact = serverless ? '?compact=1' : '';
+  const { data: projects } = useApi<Project[]>(requestLookups ? '/projects' + compact : null);
+  const { data: properties } = useApi<Property[]>(requestLookups ? '/properties' + compact : null);
+  const { data: customers } = useApi<Customer[]>(transactionDialogOpen ? '/customers' + compact : null);
+  const { data: owners } = useApi<Owner[]>(ownerPaymentDialogOpen ? '/owners' + compact : null);
 
   // Counts
   const counts = useMemo(() => {
+    if (overview) return overview.counts;
     const all = transactions ?? [];
     return {
       all: all.length,
@@ -91,10 +110,11 @@ export default function AccountsPage() {
       invoices: all.filter((t) => t.hasTaxInvoice && t.status !== 'cancelled').length,
       cancelled: all.filter((t) => t.status === 'cancelled').length,
     };
-  }, [transactions]);
+  }, [transactions, overview]);
 
   // Filtering & Sorting
   const filtered = useMemo(() => {
+    if (serverless) return ledger.data?.items ?? [];
     let list = (transactions ?? []).filter((t) => {
       // Category filter
       if (categoryFilter === 'cancelled') {
@@ -141,7 +161,7 @@ export default function AccountsPage() {
     });
 
     return list;
-  }, [transactions, categoryFilter, paymentMethodFilter, debouncedSearch, sortBy]);
+  }, [transactions, categoryFilter, paymentMethodFilter, debouncedSearch, sortBy, serverless, ledger.data]);
 
   // Handlers
   const handlePrintVoucher = useCallback((t: Transaction) => {
@@ -164,6 +184,31 @@ export default function AccountsPage() {
     setViewerOpen(true);
   };
 
+  async function exportLedger(format: 'excel' | 'pdf', items?: Transaction[], period?: ExportPeriodRange) {
+    if (preparingExport) return;
+    const exportFile = format === 'excel' ? handleExportExcel : handleExportPdf;
+    if (!serverless) {
+      await exportFile(items, period);
+      return;
+    }
+
+    setPreparingExport(true);
+    try {
+      const params = new URLSearchParams(filters);
+      transactionPeriod(period?.startDate, period?.endDate).forEach((value, key) => params.set(key, value));
+      const records = await readTransactions(params);
+      records.sort((a, b) => {
+        const byAmount = sortBy === 'amount_asc' ? a.amount - b.amount : sortBy === 'amount_desc' ? b.amount - a.amount : 0;
+        return byAmount || Date.parse(b.date) - Date.parse(a.date) || Number(b.id) - Number(a.id);
+      });
+      await exportFile(records, period);
+    } catch {
+      toast({ type: 'error', message: isAr ? 'تعذّر تجهيز سجل المعاملات للتصدير' : 'Could not prepare the ledger. Try exporting again.' });
+    } finally {
+      setPreparingExport(false);
+    }
+  }
+
   // Export to Excel & PDF with Period
   const handleExportExcel = (itemsToExport: Transaction[] = filtered, period?: ExportPeriodRange) => {
     if (!itemsToExport.length) {
@@ -173,7 +218,7 @@ export default function AccountsPage() {
 
     const pLabel = period?.periodLabel || (isAr ? 'جميع الفترات' : 'All Time');
 
-    exportToExcel({
+    return exportToExcel({
       fileName: `Telal_Financial_Ledger_${new Date().toISOString().split('T')[0]}`,
       sheetName: isAr ? 'المعاملات المالية' : 'Transactions',
       periodLabel: pLabel,
@@ -192,7 +237,6 @@ export default function AccountsPage() {
       data: itemsToExport,
     });
 
-    toast({ type: 'success', message: isAr ? 'تم تصدير المعاملات إلى Excel' : 'Financial ledger exported to Excel' });
   };
 
   const handleExportPdf = (itemsToExport: Transaction[] = filtered, period?: ExportPeriodRange) => {
@@ -206,7 +250,7 @@ export default function AccountsPage() {
     const totalExpense = itemsToExport.filter((t) => t.category === 'expense' && t.status !== 'cancelled').reduce((acc, t) => acc + (t.amount || 0), 0);
     const net = totalIncome - totalExpense;
 
-    exportToPdfTable({
+    return exportToPdfTable({
       title: isAr ? 'سجل الحسابات والمعاملات المالية' : 'Accounts & Financial Ledger Statement',
       subtitle: isAr ? `إجمالي العمليات: ${itemsToExport.length}` : `Total Transactions: ${itemsToExport.length}`,
       periodLabel: pLabel,
@@ -244,18 +288,21 @@ export default function AccountsPage() {
       <div className={styles.header}>
         <div className={styles.headerLeft}>
           <h1 className="text-display">{isAr ? 'الحسابات والعمليات المالية' : 'Accounts & Financial Ledger'}</h1>
-          {transactions && <span className={styles.count}>{transactions.length}</span>}
+          {(overview || transactions) && <span className={styles.count}>{counts.all}</span>}
         </div>
 
         <div className={styles.headerActions}>
           <ExportActions
             items={filtered}
             dateExtractor={(t) => t.date}
-            onExportExcel={handleExportExcel}
-            onExportPdf={handleExportPdf}
+            serverFiltered={serverless}
+            disabled={preparingExport || isLoading || Boolean(error)}
+            onExportExcel={(items, period) => void exportLedger('excel', items, period)}
+            onExportPdf={(items, period) => void exportLedger('pdf', items, period)}
             modalTitle={isAr ? 'تحديد فترة تصدير كشف الحسابات' : 'Select Ledger Export Time Period'}
           />
 
+          {preparingExport && <span role="status">{isAr ? 'جارٍ تجهيز بيانات التصدير…' : 'Preparing export records…'}</span>}
           <Button
             variant="outline"
             onClick={() => setOwnerPaymentDialogOpen(true)}
@@ -280,6 +327,7 @@ export default function AccountsPage() {
       {/* ── Executive Financial KPIs Ribbon ── */}
       <AccountKPIs
         transactions={transactions ?? []}
+        overview={overview}
         categoryFilter={categoryFilter}
         onCategoryFilterChange={setCategoryFilter}
       />
@@ -294,7 +342,7 @@ export default function AccountsPage() {
               type="text"
               placeholder={isAr ? 'ابحث برقم المعاملة، الدافع، العقار، المشروع...' : 'Search by transaction #, payer, property, project...'}
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setPage(1); setSearch(e.target.value); }}
               className={styles.searchInput}
             />
           </div>
@@ -304,7 +352,7 @@ export default function AccountsPage() {
             <div className={styles.selectWrap}>
               <Select
                 value={sortBy}
-                onChange={setSortBy}
+                onChange={(value) => { setPage(1); setSortBy(value); }}
                 options={sortOptions}
                 placeholder={isAr ? 'ترتيب حسب' : 'Sort by'}
               />
@@ -569,54 +617,66 @@ export default function AccountsPage() {
         </div>
       )}
 
-      {/* ── Modals & Dialogs ── */}
-      <TransactionDialog
-        open={transactionDialogOpen}
-        onClose={() => setTransactionDialogOpen(false)}
-        onSaved={refetch}
-        projects={projects ?? []}
-        properties={properties ?? []}
-        customers={customers ?? []}
-        initialCategory={transactionDialogCat}
-      />
+      {serverless && <Pagination page={page} total={ledger.data?.total ?? 0} pageSize={pageSize} loading={isLoading} onChange={setPage} />}
 
-      <OwnerPaymentDialog
-        open={ownerPaymentDialogOpen}
-        onClose={() => setOwnerPaymentDialogOpen(false)}
-        onSaved={refetch}
-        owners={owners ?? []}
-        properties={properties ?? []}
-        projects={projects ?? []}
-      />
+      {/* Modals & Dialogs */}
+      {transactionDialogOpen && (
+        <TransactionDialog
+          open={transactionDialogOpen}
+          onClose={() => setTransactionDialogOpen(false)}
+          onSaved={refetch}
+          projects={projects ?? []}
+          properties={properties ?? []}
+          customers={customers ?? []}
+          initialCategory={transactionDialogCat}
+        />
+      )}
 
-      <TaxInvoiceDialog
-        open={taxInvoiceDialogOpen}
-        onClose={() => {
-          setTaxInvoiceDialogOpen(false);
-          setSelectedTxnForInvoice(null);
-        }}
-        onSaved={refetch}
-        transaction={selectedTxnForInvoice}
-      />
+      {ownerPaymentDialogOpen && (
+        <OwnerPaymentDialog
+          open={ownerPaymentDialogOpen}
+          onClose={() => setOwnerPaymentDialogOpen(false)}
+          onSaved={refetch}
+          owners={owners ?? []}
+          properties={properties ?? []}
+          projects={projects ?? []}
+        />
+      )}
 
-      <ReceiptVoucherModal
-        open={voucherModalOpen}
-        onClose={() => {
-          setVoucherModalOpen(false);
-          setSelectedTxnForVoucher(null);
-        }}
-        transaction={selectedTxnForVoucher}
-      />
+      {taxInvoiceDialogOpen && (
+        <TaxInvoiceDialog
+          open={taxInvoiceDialogOpen}
+          onClose={() => {
+            setTaxInvoiceDialogOpen(false);
+            setSelectedTxnForInvoice(null);
+          }}
+          onSaved={refetch}
+          transaction={selectedTxnForInvoice}
+        />
+      )}
 
-      <CancelTransactionDialog
-        open={cancelDialogOpen}
-        onClose={() => {
-          setCancelDialogOpen(false);
-          setSelectedTxnForCancel(null);
-        }}
-        onSaved={refetch}
-        transaction={selectedTxnForCancel}
-      />
+      {voucherModalOpen && (
+        <ReceiptVoucherModal
+          open={voucherModalOpen}
+          onClose={() => {
+            setVoucherModalOpen(false);
+            setSelectedTxnForVoucher(null);
+          }}
+          transaction={selectedTxnForVoucher}
+        />
+      )}
+
+      {cancelDialogOpen && (
+        <CancelTransactionDialog
+          open={cancelDialogOpen}
+          onClose={() => {
+            setCancelDialogOpen(false);
+            setSelectedTxnForCancel(null);
+          }}
+          onSaved={refetch}
+          transaction={selectedTxnForCancel}
+        />
+      )}
 
       <ImageViewer
         open={viewerOpen}

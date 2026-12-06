@@ -6,7 +6,10 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import type { Transaction } from '@/types';
 import styles from './AccountKPIs.module.css';
 
+import type { LedgerOverview } from '@/types/api';
+
 interface AccountKPIsProps {
+  overview?: LedgerOverview;
   transactions: Transaction[];
   categoryFilter: string;
   onCategoryFilterChange: (cat: string) => void;
@@ -14,6 +17,7 @@ interface AccountKPIsProps {
 
 export function AccountKPIs({
   transactions,
+  overview,
   categoryFilter,
   onCategoryFilterChange,
 }: AccountKPIsProps) {
@@ -22,19 +26,19 @@ export function AccountKPIs({
 
   const activeTxns = transactions.filter((t) => t.status !== 'cancelled');
 
-  const totalIncome = activeTxns
+  const totalIncome = overview?.totalIncome ?? activeTxns
     .filter((t) => t.category === 'income')
     .reduce((sum, t) => sum + (t.amount || 0), 0);
 
-  const totalExpenses = activeTxns
+  const totalExpenses = overview?.totalExpenses ?? activeTxns
     .filter((t) => t.category === 'expense')
     .reduce((sum, t) => sum + (t.amount || 0), 0);
 
   const netCashFlow = totalIncome - totalExpenses;
 
-  const incomeCount = activeTxns.filter((t) => t.category === 'income').length;
-  const expenseCount = activeTxns.filter((t) => t.category === 'expense').length;
-  const payoutCount = activeTxns.filter((t) => t.category === 'owner_payout').length;
+  const incomeCount = overview?.counts.income ?? activeTxns.filter((t) => t.category === 'income').length;
+  const expenseCount = overview?.counts.expense ?? activeTxns.filter((t) => t.category === 'expense').length;
+  const payoutCount = overview?.counts.payout ?? activeTxns.filter((t) => t.category === 'owner_payout').length;
 
   const profitMargin = totalIncome > 0 ? Math.max(0, Math.min(100, Math.round((netCashFlow / totalIncome) * 100))) : 0;
 

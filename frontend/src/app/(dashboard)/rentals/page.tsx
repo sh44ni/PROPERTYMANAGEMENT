@@ -73,10 +73,11 @@ export default function RentalsPage() {
     refetch,
   } = useApi<Rental[]>('/rentals');
 
-  const { data: properties, refetch: refetchProperties } = useApi<Property[]>('/properties');
-  const { data: customers, refetch: refetchCustomers } = useApi<Customer[]>('/customers');
-  const { data: projects } = useApi<Project[]>('/projects');
-  const { data: owners } = useApi<Owner[]>('/owners');
+  const { data: properties, refetch: refetchProperties } = useApi<Property[]>(dialogOpen ? '/properties' : null);
+  const compact = process.env.NEXT_PUBLIC_TELAL_SERVERLESS === 'true' ? '?compact=1' : '';
+  const { data: customers, refetch: refetchCustomers } = useApi<Customer[]>(dialogOpen ? '/customers' + compact : null);
+  const { data: projects } = useApi<Project[]>(bulkDialogOpen ? '/projects' : null);
+  const { data: owners } = useApi<Owner[]>(bulkDialogOpen ? '/owners' : null);
 
   // Trigger Email Reminder
   const handleOpenReminder = useCallback((rental: Rental) => {

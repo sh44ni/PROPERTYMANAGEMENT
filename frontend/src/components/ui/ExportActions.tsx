@@ -17,6 +17,7 @@ export interface ExportActionsProps<T = unknown> {
   items?: T[];
   dateExtractor?: (item: T) => string | Date | null | undefined;
   modalTitle?: string;
+  serverFiltered?: boolean;
 }
 
 export function ExportActions<T = unknown>({
@@ -29,6 +30,7 @@ export function ExportActions<T = unknown>({
   items,
   dateExtractor,
   modalTitle,
+  serverFiltered = false,
 }: ExportActionsProps<T>) {
   const { lang } = useLanguage();
   const isAr = lang === 'ar';
@@ -45,7 +47,7 @@ export function ExportActions<T = unknown>({
     periodLabel: isAr ? 'جميع الفترات' : 'All Time',
   });
 
-  const hasDateFiltering = Boolean(items && dateExtractor);
+  const hasDateFiltering = serverFiltered || Boolean(items && dateExtractor);
 
   const matchedItems = useMemo(() => {
     if (!items || !dateExtractor) return items ?? [];
@@ -84,9 +86,9 @@ export function ExportActions<T = unknown>({
 
   const handleConfirmExport = () => {
     if (activeFormat === 'excel') {
-      onExportExcel?.(matchedItems, selectedRange);
+      onExportExcel?.(serverFiltered ? undefined : matchedItems, selectedRange);
     } else {
-      onExportPdf?.(matchedItems, selectedRange);
+      onExportPdf?.(serverFiltered ? undefined : matchedItems, selectedRange);
     }
   };
 
@@ -132,7 +134,7 @@ export function ExportActions<T = unknown>({
           onClose={() => setModalOpen(false)}
           format={activeFormat}
           totalItemsCount={items?.length ?? 0}
-          matchedItemsCount={matchedItems.length}
+          matchedItemsCount={serverFiltered ? null : matchedItems.length}
           title={modalTitle}
           onDateRangeChange={(range) => setSelectedRange(range)}
           onConfirmExport={handleConfirmExport}

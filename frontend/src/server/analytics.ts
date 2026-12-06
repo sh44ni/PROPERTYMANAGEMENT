@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { fail, intId } from './http';
 import { businessDate, countDays, dateOnly, number, rows, textValue } from './records';
 import type { Row } from './records';
+import { dashboardListings } from './estate';
 
 const activeRental = "('paid','active','pending','overdue','payment_completed')";
 const activeContract = "('signed','active')";
@@ -76,6 +77,15 @@ async function stats() {
 export async function dashboardRoute(request: NextRequest, args: string[]) {
   if (request.method !== 'GET' || args.length !== 1) return null;
   switch (args[0]) {
+    case 'overview': {
+      const [dashboard, rent, sales, listings] = await Promise.all([
+        stats().catch(() => null),
+        rentCollection().catch(() => null),
+        revenue().catch(() => null),
+        dashboardListings(),
+      ]);
+      return NextResponse.json({ stats: dashboard, rentSummary: rent, revenueData: sales, ...listings });
+    }
     case 'stats': return NextResponse.json(await stats());
     case 'rent-collection': return NextResponse.json(await rentCollection());
     case 'revenue': return NextResponse.json(await revenue());

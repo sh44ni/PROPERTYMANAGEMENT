@@ -1,6 +1,6 @@
 'use client';
 
-import { openStoredPdf } from '@/lib/pdf/pdfClient';
+import { downloadPdf } from '@/lib/pdf/pdfClient';
 import { useEffect, useMemo } from 'react';
 import { Printer, X, Receipt as ReceiptIcon } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -433,18 +433,7 @@ export function ReceiptVoucherModal({
   const isIncome = transaction.category === 'income';
   const voucherTitle = isIncome ? 'Receipt Voucher / سند قبض' : 'Payment Voucher / سند صرف';
 
-  const handlePrint = () => {
-    const win = window.open('', '_blank');
-    if (!win) {
-      alert('Please allow popups to print this voucher.');
-      return;
-    }
-    if (openStoredPdf(win, 'receipt', html, 'receipt-voucher.pdf')) return;
-    win.document.write(html);
-    win.document.close();
-    win.focus();
-    setTimeout(() => win.print(), 500);
-  };
+  const handlePrint = () => { void downloadPdf('receipt', html, 'receipt-voucher.pdf'); };
 
   return (
     <div className={styles.overlay} onClick={onClose}>

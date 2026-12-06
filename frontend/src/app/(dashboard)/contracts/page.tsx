@@ -60,9 +60,10 @@ export default function ContractsPage() {
     refetch,
   } = useApi<ContractsResponse>('/contracts');
 
-  const { data: customers } = useApi<Customer[]>('/customers');
-  const { data: projects } = useApi<Project[]>('/projects');
-  const { data: properties } = useApi<Property[]>('/properties');
+  const compact = process.env.NEXT_PUBLIC_TELAL_SERVERLESS === 'true' ? '?compact=contract' : '';
+  const { data: customers } = useApi<Customer[]>(rentalDialogOpen || saleDialogOpen ? '/customers' + compact : null);
+  const { data: projects } = useApi<Project[]>(saleDialogOpen ? '/projects' : null);
+  const { data: properties } = useApi<Property[]>(rentalDialogOpen ? '/properties' : null);
 
   const rentalList = useMemo(() => contractsData?.rental ?? [], [contractsData]);
   const saleList = useMemo(() => contractsData?.sale ?? [], [contractsData]);

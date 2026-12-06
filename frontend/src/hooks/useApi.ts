@@ -12,7 +12,8 @@ interface UseApiResult<T> {
 
 export function useApi<T>(
   path: string | null,
-  deps: unknown[] = []
+  deps: unknown[] = [],
+  load?: (path: string, signal: AbortSignal) => Promise<T>,
 ): UseApiResult<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -27,8 +28,10 @@ export function useApi<T>(
     if (!path || !activeKey) return;
     let active = true;
     const id = ++fetchCount.current;
+    const controller = new AbortController();
 
-    apiFetch<T>(path)
+    const request = load ? load(path, controller.signal) : apiFetch<T>(path, { signal: controller.signal });
+    request
       .then((res) => {
         if (active && id === fetchCount.current) {
           setData(res);
@@ -48,8 +51,9 @@ export function useApi<T>(
 
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [path, activeKey]);
+  }, [path, activeKey, load]);
 
   const refetch = useCallback(() => {
     setReloadCount((c) => c + 1);

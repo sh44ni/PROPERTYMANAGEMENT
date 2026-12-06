@@ -1,5 +1,6 @@
-import { openStoredPdf } from '@/lib/pdf/pdfClient';
-import * as XLSX from 'xlsx';
+import { downloadPdf } from '@/lib/pdf/pdfClient';
+import { startExport } from '@/lib/exportJobs';
+import type { WorkbookSheet } from './excel.worker';
 import { escapeHtml } from '@/lib/pdf/htmlEscape';
 
 export type ExcelCellValue = string | number | boolean | Date | null | undefined;
@@ -78,38 +79,53 @@ function getColumnCellValue<T>(row: T, col: ExcelColumn<T>): ExcelCellValue {
   return '';
 }
 
-function appendExcelSheet<T>(
-  workbook: XLSX.WorkBook,
-  sheetName: string,
+async function prepareSheet<T>(
+  name: string,
   columns: ExcelColumn<T>[],
   data: T[],
-  periodLabel?: string
-): void {
+  periodLabel?: string,
+): Promise<WorkbookSheet> {
   const headers = columns.map((col) => col.header);
-  const formattedRows: ExcelCellValue[][] = data.map((row) =>
-    columns.map((col) => getColumnCellValue(row, col))
-  );
+  const rows: ExcelCellValue[][] = periodLabel
+    ? [['الفترة الزمنية / Period:', periodLabel], [], headers]
+    : [headers];
+  const lengths = headers.map((header) => header.length);
+  for (let index = 0; index < data.length; index++) {
+    const cells = columns.map((column, columnIndex) => {
+      const value = getColumnCellValue(data[index], column);
+      lengths[columnIndex] = Math.max(lengths[columnIndex], String(value ?? '').length);
+      return value;
+    });
+    rows.push(cells);
+    if (index % 500 === 499) await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  const widths = columns.map((col, index) => col.width ?? Math.min(Math.max(lengths[index] + 4, 12), 50));
+  return { name, rows, widths };
+}
 
-  const worksheetData: ExcelCellValue[][] = periodLabel
-    ? [['الفترة الزمنية / Period:', periodLabel], [], headers, ...formattedRows]
-    : [headers, ...formattedRows];
-
-  const worksheet = XLSX.utils.aoa_to_sheet<ExcelCellValue>(worksheetData);
-
-  // Set column widths based on longest cell content
-  worksheet['!cols'] = columns.map((col, cIdx) => {
-    if (col.width) return { wch: col.width };
-    let maxLen = col.header.length;
-    for (const row of formattedRows) {
-      const cellVal = String(row[cIdx] ?? '');
-      if (cellVal.length > maxLen) {
-        maxLen = cellVal.length;
-      }
+function writeWorkbook(sheets: WorkbookSheet[]) {
+  return new Promise<string>((resolve, reject) => {
+    const worker = new Worker(new URL('./excel.worker.ts', import.meta.url));
+    const timer = setTimeout(() => finish(() => reject(new Error('The spreadsheet took too long'))), 120_000);
+    const finish = (settle: () => void) => {
+      clearTimeout(timer);
+      worker.terminate();
+      settle();
+    };
+    worker.onmessage = ({ data }: MessageEvent<{ bytes?: ArrayBuffer }>) => finish(() => {
+      if (!data.bytes) { reject(new Error('Could not build the spreadsheet')); return; }
+      resolve(URL.createObjectURL(new Blob([data.bytes], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })));
+    });
+    worker.onerror = () => finish(() => reject(new Error('Could not load spreadsheet generator')));
+    worker.onmessageerror = () => finish(() => reject(new Error('Could not read the spreadsheet')));
+    try {
+      worker.postMessage(sheets);
+    } catch (error) {
+      finish(() => reject(error));
     }
-    return { wch: Math.min(Math.max(maxLen + 4, 12), 50) };
   });
-
-  XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
 }
 
 /**
@@ -213,62 +229,41 @@ export function getPresetDateRange(preset: string): {
  * Export single-sheet Excel workbook (.xlsx)
  */
 export function exportToExcel<T = object>({
-  fileName,
-  sheetName = 'Data',
-  columns,
-  data,
-  periodLabel,
-}: ExportExcelOptions<T>): void {
-  const workbook = XLSX.utils.book_new();
-  appendExcelSheet(workbook, sheetName, columns, data, periodLabel);
-
-  const cleanFileName = fileName.endsWith('.xlsx') ? fileName : `${fileName}.xlsx`;
-  XLSX.writeFile(workbook, cleanFileName);
+  fileName, sheetName = 'Data', columns, data, periodLabel,
+}: ExportExcelOptions<T>) {
+  return startExport(excelFilename(fileName), 'Excel', async (progress) => {
+    const sheet = await prepareSheet(sheetName, columns, data, periodLabel);
+    progress('writing');
+    return writeWorkbook([sheet]);
+  });
 }
 
-/**
- * Export multi-sheet Excel workbook (.xlsx)
- */
-export function exportMultiSheetExcel({
-  fileName,
-  sheets,
-  periodLabel,
-}: ExportMultiSheetOptions): void {
-  const workbook = XLSX.utils.book_new();
+function excelFilename(name: string) {
+  return name.toLowerCase().endsWith('.xlsx') ? name : name + '.xlsx';
+}
 
-  for (const sheet of sheets) {
-    appendExcelSheet(
-      workbook,
-      sheet.sheetName,
-      sheet.columns,
-      sheet.data,
-      sheet.periodLabel || periodLabel
-    );
-  }
-
-  const cleanFileName = fileName.endsWith('.xlsx') ? fileName : `${fileName}.xlsx`;
-  XLSX.writeFile(workbook, cleanFileName);
+export function exportMultiSheetExcel({ fileName, sheets, periodLabel }: ExportMultiSheetOptions) {
+  return startExport(excelFilename(fileName), 'Excel', async (progress) => {
+    const workbook = await Promise.all(sheets.map((sheet) =>
+      prepareSheet(sheet.sheetName, sheet.columns, sheet.data, sheet.periodLabel || periodLabel)));
+    progress('writing');
+    return writeWorkbook(workbook);
+  });
 }
 
 /**
  * Export luxury branded PDF table / report via browser vector print
  */
-export function exportToPdfTable({
+export function buildPdfTableHtml({
   title,
   subtitle,
   periodLabel,
   kpis = [],
   columns,
   rows,
-  fileName = 'report',
   isArabic = false,
-}: ExportPdfOptions): void {
-  const printWindow = window.open('', '_blank');
-  if (!printWindow) {
-    alert('Please allow popups to export PDF reports');
-    return;
-  }
-
+  fileName = 'report',
+}: ExportPdfOptions): string {
   const todayStr = new Date().toLocaleDateString(isArabic ? 'ar-OM' : 'en-GB', {
     year: 'numeric',
     month: 'long',
@@ -327,7 +322,7 @@ export function exportToPdfTable({
   const safeSubtitle = subtitle ? escapeHtml(subtitle) : '';
   const safePeriodLabel = periodLabel ? escapeHtml(periodLabel) : '';
 
-  const html = `<!DOCTYPE html>
+  return `<!DOCTYPE html>
 <html lang="${isArabic ? 'ar' : 'en'}" dir="${isArabic ? 'rtl' : 'ltr'}">
 <head>
   <meta charset="UTF-8">
@@ -532,18 +527,10 @@ export function exportToPdfTable({
     <div>Page 1 • Confidential & Proprietary</div>
   </div>
 
-  <script>
-    window.onload = function() {
-      setTimeout(function() {
-        window.print();
-      }, 400);
-    };
-  </script>
 </body>
 </html>`;
+}
 
-  if (openStoredPdf(printWindow, 'table', html, fileName, { landscape: true })) return;
-  printWindow.document.open();
-  printWindow.document.write(html);
-  printWindow.document.close();
+export function exportToPdfTable(options: ExportPdfOptions) {
+  return downloadPdf('table', buildPdfTableHtml(options), options.fileName ?? 'report', true);
 }
