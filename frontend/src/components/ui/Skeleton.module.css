@@ -1,0 +1,31 @@
+.sk { display: block; }
+
+.card { overflow: hidden; }
+.cardBody { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+
+.row { display: flex; align-items: center; gap: 10px; }
+.col { display: flex; flex-direction: column; }
+
+.statsRow {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+@media (min-width: 1024px) {
+  .statsRow { grid-template-columns: repeat(4, 1fr); }
+}
+
+.statCard { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+
+.rentSk {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.listRow {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.listRow:last-child { border-bottom: none; }

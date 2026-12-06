@@ -1,0 +1,96 @@
+.toast {
+  pointer-events: all;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  min-width: 280px;
+  max-width: 380px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  animation: slideInRight 300ms ease-out;
+  border-left-width: 3px;
+  border-left-style: solid;
+}
+
+[dir='rtl'] .toast {
+  animation: slideInLeft 300ms ease-out;
+  border-left-width: 1px;
+  border-right-width: 3px;
+  border-right-style: solid;
+}
+
+.toast-success {
+  border-left-color: var(--color-success);
+}
+.toast-error {
+  border-left-color: var(--color-danger);
+}
+.toast-warning {
+  border-left-color: #eab308;
+}
+.toast-info {
+  border-left-color: var(--color-info);
+}
+
+[dir='rtl'] .toast-success { border-right-color: var(--color-success); border-left-color: var(--color-border); }
+[dir='rtl'] .toast-error   { border-right-color: var(--color-danger);  border-left-color: var(--color-border); }
+[dir='rtl'] .toast-warning { border-right-color: #eab308;               border-left-color: var(--color-border); }
+[dir='rtl'] .toast-info    { border-right-color: var(--color-info);    border-left-color: var(--color-border); }
+
+.icon {
+  flex-shrink: 0;
+}
+.toast-success .icon { color: var(--color-success); }
+.toast-error   .icon { color: var(--color-danger); }
+.toast-warning .icon { color: #eab308; }
+.toast-info    .icon { color: var(--color-info); }
+
+.message {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-1);
+  line-height: 1.4;
+}
+
+.closeBtn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--color-text-muted);
+  padding: 2px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color var(--transition-fast);
+}
+
+.closeBtn:hover {
+  color: var(--color-text-1);
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}

@@ -1,0 +1,139 @@
+.exportGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.exportBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  min-height: 38px;
+  border-radius: var(--radius-md, 10px);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  background: rgba(18, 21, 28, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--color-text, #ffffff);
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  position: relative;
+  overflow: hidden;
+}
+
+.exportBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Excel Luxury Variant */
+.excelBtn {
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.09) 0%, rgba(18, 21, 28, 0.95) 100%);
+  border-color: rgba(34, 197, 94, 0.22);
+}
+
+.excelBtn:hover {
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.18) 0%, rgba(18, 21, 28, 0.98) 100%);
+  border-color: rgba(34, 197, 94, 0.55);
+  box-shadow: 0 4px 20px rgba(34, 197, 94, 0.22), 0 0 10px rgba(34, 197, 94, 0.15);
+  transform: translateY(-2px);
+  color: #fff;
+}
+
+.iconPillExcel {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm, 6px);
+  background: rgba(34, 197, 94, 0.15);
+  color: #22c55e;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.excelBtn:hover .iconPillExcel {
+  background: #22c55e;
+  color: #000;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.5);
+}
+
+.formatBadgeExcel {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 1.5px 5px;
+  border-radius: 4px;
+  background: rgba(34, 197, 94, 0.15);
+  color: #22c55e;
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  margin-left: 2px;
+}
+
+[dir='rtl'] .formatBadgeExcel {
+  margin-left: 0;
+  margin-right: 2px;
+}
+
+/* PDF Luxury Variant */
+.pdfBtn {
+  background: linear-gradient(135deg, rgba(206, 162, 110, 0.12) 0%, rgba(18, 21, 28, 0.95) 100%);
+  border-color: rgba(206, 162, 110, 0.28);
+}
+
+.pdfBtn:hover {
+  background: linear-gradient(135deg, rgba(206, 162, 110, 0.22) 0%, rgba(18, 21, 28, 0.98) 100%);
+  border-color: var(--color-gold, #cea26e);
+  box-shadow: 0 4px 20px rgba(206, 162, 110, 0.25), 0 0 10px rgba(206, 162, 110, 0.15);
+  transform: translateY(-2px);
+  color: #fff;
+}
+
+.iconPillPdf {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm, 6px);
+  background: rgba(206, 162, 110, 0.15);
+  color: var(--color-gold, #cea26e);
+  border: 1px solid rgba(206, 162, 110, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.pdfBtn:hover .iconPillPdf {
+  background: var(--color-gold, #cea26e);
+  color: #12151c;
+  box-shadow: 0 0 8px rgba(206, 162, 110, 0.5);
+}
+
+.formatBadgePdf {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 1.5px 5px;
+  border-radius: 4px;
+  background: rgba(206, 162, 110, 0.15);
+  color: var(--color-gold, #cea26e);
+  border: 1px solid rgba(206, 162, 110, 0.25);
+  margin-left: 2px;
+}
+
+[dir='rtl'] .formatBadgePdf {
+  margin-left: 0;
+  margin-right: 2px;
+}
+
+.btnText {
+  letter-spacing: 0.01em;
+}

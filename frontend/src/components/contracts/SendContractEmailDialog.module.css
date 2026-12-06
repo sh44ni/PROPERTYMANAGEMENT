@@ -1,0 +1,170 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(4px);
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.dialog {
+  background: var(--color-surface, #1e1e2d);
+  border: 1px solid var(--color-border, rgba(255,255,255,0.1));
+  border-radius: 12px;
+  width: 100%;
+  max-width: 440px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--color-border, rgba(255,255,255,0.08));
+  background: var(--color-surface-raised, rgba(255,255,255,0.03));
+}
+
+.headerTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text, #e2e8f0);
+}
+
+.closeBtn {
+  background: none;
+  border: none;
+  color: var(--color-text-muted, #94a3b8);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  transition: color 0.15s;
+}
+.closeBtn:hover { color: var(--color-text, #e2e8f0); }
+
+.body {
+  padding: 20px;
+}
+
+.contractInfo {
+  background: var(--color-surface-raised, rgba(255,255,255,0.04));
+  border: 1px solid var(--color-border, rgba(255,255,255,0.08));
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+}
+
+.contractNo {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-gold, #cea26e);
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+
+.contractParty {
+  font-size: 13px;
+  color: var(--color-text-muted, #94a3b8);
+}
+
+.contractParty strong {
+  color: var(--color-text, #e2e8f0);
+}
+
+.field {
+  margin-bottom: 16px;
+}
+
+.label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted, #94a3b8);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.inputRow {
+  display: flex;
+  gap: 8px;
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--color-text-muted, #64748b);
+  margin-top: 6px;
+}
+
+.errorBanner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #f87171;
+  margin-bottom: 16px;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+/* Success state */
+.successState {
+  text-align: center;
+  padding: 16px 0 8px;
+}
+
+.successIcon {
+  color: var(--color-success, #22c55e);
+  margin-bottom: 14px;
+}
+
+.successState h3 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--color-text, #e2e8f0);
+  margin-bottom: 8px;
+}
+
+.successState p {
+  font-size: 14px;
+  color: var(--color-text-muted, #94a3b8);
+  margin-bottom: 6px;
+}
+
+.sentEmail {
+  display: inline-block;
+  background: var(--color-surface-raised, rgba(255,255,255,0.06));
+  border: 1px solid var(--color-border, rgba(255,255,255,0.1));
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-gold, #cea26e);
+  margin-top: 4px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.spin {
+  animation: spin 0.8s linear infinite;
+}

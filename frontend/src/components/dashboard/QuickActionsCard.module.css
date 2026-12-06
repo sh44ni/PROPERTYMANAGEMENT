@@ -1,0 +1,20 @@
+.card { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.title { font-size: 14px; font-weight: 600; color: var(--color-text-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 10px;
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background var(--transition-normal), border-color var(--transition-normal), transform var(--transition-fast);
+  font-family: inherit;
+}
+.action:hover { background: var(--color-surface-3); border-color: rgba(206,162,110,0.2); }
+.action:active { transform: scale(0.97); }
+.iconWrap { width: 40px; height: 40px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; }
+.label { font-size: 12px; font-weight: 500; color: var(--color-text-1); text-align: center; }

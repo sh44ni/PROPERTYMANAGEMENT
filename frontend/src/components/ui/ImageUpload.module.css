@@ -1,0 +1,62 @@
+.wrapper { display: flex; flex-direction: column; gap: 8px; }
+.label { font-size: 12px; font-weight: 500; color: var(--color-text-2); }
+.zone {
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 32px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color var(--transition-normal), background var(--transition-normal);
+  text-align: center;
+}
+.zone:hover { border-color: var(--color-primary); background: rgba(206,162,110,0.04); }
+.dragging { border-color: var(--color-primary); background: rgba(206,162,110,0.08); }
+.hidden { display: none; }
+.uploading { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.progressBar {
+  width: 100%;
+  height: 4px;
+  background: var(--color-surface-3);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.progressBar::after {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: 2px;
+  animation: progressBar 1.5s ease-in-out infinite;
+  width: 60%;
+}
+.error { font-size: 12px; color: var(--color-danger); }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.thumb {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-surface-3);
+}
+.img { width: 100%; height: 100%; object-fit: cover; }
+.removeBtn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: rgba(0,0,0,0.7);
+  border: none;
+  color: #fff;
+  border-radius: var(--radius-full);
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--transition-normal);
+}
+.thumb:hover .removeBtn { opacity: 1; }

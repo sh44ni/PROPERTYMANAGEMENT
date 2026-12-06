@@ -1,0 +1,115 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: inherit;
+  font-weight: 500;
+  border: none;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  transition: background var(--transition-normal),
+              border-color var(--transition-normal),
+              color var(--transition-normal),
+              transform var(--transition-fast),
+              opacity var(--transition-normal);
+  white-space: nowrap;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.btn:active:not(.disabled) {
+  transform: scale(0.97);
+}
+
+/* Sizes */
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 12px;
+  height: 32px;
+  min-height: 32px;
+}
+
+.btn-md {
+  padding: 8px 16px;
+  font-size: 14px;
+  height: 40px;
+  min-height: 40px;
+}
+
+.btn-lg {
+  padding: 12px 24px;
+  font-size: 16px;
+  height: 48px;
+  min-height: 48px;
+}
+
+/* full width */
+.full {
+  width: 100%;
+}
+
+/* Disabled/loading */
+.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* ─── Variants ─────────────────────────────────────────────────────────── */
+.btn-primary {
+  background: var(--color-primary);
+  color: #0f0f0f;
+  border: none;
+}
+.btn-primary:hover:not(.disabled) {
+  background: var(--color-primary-dk);
+}
+
+.btn-outline {
+  background: transparent;
+  color: var(--color-primary);
+  border: 1px solid var(--color-primary);
+}
+.btn-outline:hover:not(.disabled) {
+  background: rgba(206, 162, 110, 0.08);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--color-text-1);
+  border: 1px solid var(--color-border);
+}
+.btn-ghost:hover:not(.disabled) {
+  background: var(--color-surface-3);
+}
+
+.btn-destructive {
+  background: var(--color-danger);
+  color: #fff;
+  border: none;
+}
+.btn-destructive:hover:not(.disabled) {
+  background: #dc2626;
+}
+
+.btn-secondary {
+  background: var(--color-surface-3);
+  color: var(--color-text-1);
+  border: 1px solid var(--color-border);
+}
+.btn-secondary:hover:not(.disabled) {
+  background: #3a3a3a;
+}
+
+/* Focus */
+.btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Spinner */
+.spinner {
+  animation: spin 1s linear infinite;
+  flex-shrink: 0;
+}

@@ -1,0 +1,442 @@
+.card {
+  background: var(--color-surface, #12151c);
+  border: 1px solid rgba(206, 162, 110, 0.12);
+  border-radius: var(--radius-lg, 16px);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+}
+
+.card:hover {
+  border-color: rgba(206, 162, 110, 0.4);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 20px rgba(206, 162, 110, 0.15);
+  transform: translateY(-4px);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.propertyInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.badgeRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.codeBadge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm, 6px);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #fff;
+  letter-spacing: 0.04em;
+}
+
+.unitTag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm, 6px);
+  background: rgba(206, 162, 110, 0.12);
+  color: var(--color-gold, #cea26e);
+  border: 1px solid rgba(206, 162, 110, 0.25);
+}
+
+.propertyName {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--color-text, #ffffff);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Kebab Menu */
+.menuWrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.menuBtn {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  color: var(--color-text-muted, #94a3b8);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm, 6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast, 0.15s ease);
+}
+
+.menuBtn:hover {
+  color: #fff;
+  background: rgba(206, 162, 110, 0.15);
+  border-color: rgba(206, 162, 110, 0.4);
+}
+
+.menuDropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 185px;
+  border-radius: var(--radius-md, 10px);
+  padding: 6px;
+  z-index: 100;
+  background: #14171f;
+  border: 1px solid rgba(206, 162, 110, 0.25);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.8);
+}
+
+[dir='rtl'] .menuDropdown {
+  right: auto;
+  left: 0;
+}
+
+.menuItem {
+  width: 100%;
+  background: none;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm, 6px);
+  font-size: 13px;
+  color: var(--color-text, #ffffff);
+  text-align: start;
+  transition: background var(--transition-fast, 0.15s ease);
+}
+
+.menuItem:hover {
+  background: rgba(206, 162, 110, 0.12);
+  color: var(--color-gold, #cea26e);
+}
+
+.menuItemDanger {
+  color: var(--color-danger, #ef4444);
+}
+
+.menuItemDanger:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+}
+
+.menuDivider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 4px 0;
+}
+
+/* Tenant Box */
+.tenantBox {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-md, 10px);
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tenantInfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(206, 162, 110, 0.15);
+  color: var(--color-gold, #cea26e);
+  border: 1px solid rgba(206, 162, 110, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.tenantMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tenantName {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--color-text, #ffffff);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tenantPhone {
+  font-size: 11.5px;
+  color: var(--color-text-muted, #94a3b8);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.phoneIcon {
+  color: var(--color-text-muted, #64748b);
+}
+
+.waBtn {
+  background: rgba(37, 211, 102, 0.12);
+  border: 1px solid rgba(37, 211, 102, 0.35);
+  color: #25d366;
+  border-radius: var(--radius-sm, 6px);
+  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition-fast, 0.15s ease);
+  flex-shrink: 0;
+}
+
+.waBtn:hover {
+  background: #25d366;
+  color: #000;
+  box-shadow: 0 0 12px rgba(37, 211, 102, 0.4);
+  transform: translateY(-1px);
+}
+
+.waBtnText {
+  display: inline-block;
+}
+
+.reminderBtn {
+  background: rgba(206, 162, 110, 0.12);
+  border: 1px solid rgba(206, 162, 110, 0.35);
+  color: var(--color-gold, #cea26e);
+  border-radius: var(--radius-sm, 6px);
+  padding: 4px 9px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition-fast, 0.15s ease);
+  flex-shrink: 0;
+}
+
+.reminderBtn:hover {
+  background: var(--color-gold, #cea26e);
+  color: #12151c;
+  box-shadow: 0 0 14px rgba(206, 162, 110, 0.4);
+  transform: translateY(-1px);
+}
+
+.reminderBtnText {
+  display: inline-block;
+}
+
+/* Rent & Status */
+.rentRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rentCol {
+  display: flex;
+  flex-direction: column;
+}
+
+.rentLabel {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--color-text-muted, #94a3b8);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.rentVal {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--color-gold, #cea26e);
+  font-family: var(--font-tajawal, inherit);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full, 9999px);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.badgePaid {
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  color: #22c55e;
+}
+
+.badgePending {
+  background: rgba(234, 179, 8, 0.12);
+  border: 1px solid rgba(234, 179, 8, 0.3);
+  color: #eab308;
+}
+
+.badgeOverdue {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #ef4444;
+}
+
+/* Lease Dates & Expiry */
+.datesRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: 10px;
+}
+
+.dateItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dateItemRight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.dateLabel {
+  font-size: 10.5px;
+  color: var(--color-text-muted, #94a3b8);
+}
+
+.dateVal {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text, #ffffff);
+}
+
+.expiryBadge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm, 6px);
+}
+
+.expirySafe {
+  background: rgba(34, 197, 94, 0.1);
+  color: #22c55e;
+  border: 1px solid rgba(34, 197, 94, 0.25);
+}
+
+.expiryUrgent {
+  background: rgba(245, 158, 11, 0.12);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.expiryExpired {
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+/* Footer Actions */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.actionBtns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.markPaidBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-sm, 6px);
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.3);
+  color: #22c55e;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast, 0.15s ease);
+}
+
+.markPaidBtn:hover {
+  background: #22c55e;
+  color: #000;
+}
+
+.viewDetailsBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: var(--radius-sm, 6px);
+  background: rgba(206, 162, 110, 0.1);
+  border: 1px solid rgba(206, 162, 110, 0.25);
+  color: var(--color-gold, #cea26e);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast, 0.15s ease);
+}
+
+.viewDetailsBtn:hover {
+  background: rgba(206, 162, 110, 0.25);
+  border-color: var(--color-gold, #cea26e);
+  color: #fff;
+  transform: translateX(2px);
+}
+
+[dir='rtl'] .viewDetailsBtn:hover {
+  transform: translateX(-2px);
+}

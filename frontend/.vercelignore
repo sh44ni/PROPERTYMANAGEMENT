@@ -1,0 +1,8 @@
+.env*
+!.env.serverless.example
+public/uploads/
+*.db*
+*.sqlite*
+*.tar.gz
+*.zip
+tmp/

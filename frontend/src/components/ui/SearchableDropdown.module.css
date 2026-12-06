@@ -1,0 +1,132 @@
+.wrapper { display: flex; flex-direction: column; gap: 4px; position: relative; }
+.label { font-size: 12px; font-weight: 600; color: var(--color-text-2); }
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0 12px;
+  height: 40px;
+  cursor: pointer;
+  transition: border-color var(--transition-normal);
+  gap: 8px;
+  outline: none;
+}
+.trigger:hover { border-color: rgba(206, 162, 110, 0.4); }
+.trigger:focus-visible { border-color: var(--color-primary); outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.triggerOpen { border-color: var(--color-primary); }
+.hasError { border-color: var(--color-danger) !important; }
+.disabled { opacity: 0.5; cursor: not-allowed; }
+.placeholder { color: var(--color-text-muted); font-size: 13px; }
+.chipWrapper { flex: 1; overflow: hidden; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-1);
+  font-size: 13px;
+  font-weight: 500;
+}
+.chipX {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-muted);
+  transition: color var(--transition-fast);
+}
+.chipX:hover { color: var(--color-danger); }
+.arrow { color: var(--color-text-muted); transition: transform var(--transition-normal); flex-shrink: 0; }
+.arrowOpen { transform: rotate(180deg); }
+.dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 100;
+  overflow: hidden;
+  background: #1c1c20;
+  border: 1px solid rgba(206, 162, 110, 0.25);
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+}
+.dropdownTop {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+}
+.searchIcon { color: var(--color-text-muted); flex-shrink: 0; }
+.searchInput {
+  background: none;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  font-size: 13px;
+  color: var(--color-text-1);
+  flex: 1;
+  height: auto;
+  padding: 0;
+}
+.list {
+  max-height: 220px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(206, 162, 110, 0.3) transparent;
+}
+.list::-webkit-scrollbar {
+  width: 5px;
+}
+.list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 9999px;
+}
+.list::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary);
+}
+.list::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--color-text-1);
+  transition: background var(--transition-fast);
+}
+.option:hover, .hovered { background: var(--color-surface-3); }
+.selected { color: var(--color-primary); font-weight: 600; }
+.createOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: rgba(206, 162, 110, 0.08);
+  border-top: 1px solid rgba(206, 162, 110, 0.2);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.createOption:hover {
+  background: rgba(206, 162, 110, 0.2);
+}
+.empty { padding: 12px; text-align: center; font-size: 13px; color: var(--color-text-muted); }
+.error { font-size: 11px; color: var(--color-danger); }

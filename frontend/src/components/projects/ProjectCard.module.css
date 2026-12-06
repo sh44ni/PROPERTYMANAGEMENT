@@ -1,0 +1,372 @@
+.card {
+  border-radius: var(--radius-lg, 16px);
+  cursor: pointer;
+  transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  border: 1px solid rgba(206, 162, 110, 0.12);
+  background: var(--color-surface, #12151c);
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+}
+
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), 0 0 20px rgba(206, 162, 110, 0.15);
+  border-color: rgba(206, 162, 110, 0.38);
+}
+
+/* Cover Wrap */
+.coverWrap {
+  position: relative;
+  height: 190px;
+  background: #0d1017;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.45s ease;
+}
+
+.card:hover .cover {
+  transform: scale(1.04);
+}
+
+.coverPlaceholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(206, 162, 110, 0.05) 0%, rgba(18, 21, 28, 0.95) 100%);
+}
+
+.placeholderIcon {
+  color: rgba(206, 162, 110, 0.25);
+  transition: transform 0.3s ease;
+}
+
+.card:hover .placeholderIcon {
+  transform: scale(1.1);
+  color: rgba(206, 162, 110, 0.45);
+}
+
+.coverOverlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(10, 12, 16, 0.2) 0%, rgba(10, 12, 16, 0.85) 100%);
+}
+
+.topBadges {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.code {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(10, 12, 16, 0.75);
+  backdrop-filter: blur(8px);
+  padding: 3px 8px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Floating Circular Progress Gauge */
+.progressGaugeBadge {
+  position: absolute;
+  bottom: 12px;
+  right: 14px;
+  z-index: 3;
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 12, 16, 0.85);
+  backdrop-filter: blur(10px);
+  border-radius: 50%;
+  border: 1px solid rgba(206, 162, 110, 0.3);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+}
+
+[dir='rtl'] .progressGaugeBadge {
+  right: auto;
+  left: 14px;
+}
+
+.gaugeSvg {
+  transform: rotate(-90deg);
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.gaugeBg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.08);
+}
+
+.gaugeFill {
+  fill: none;
+  stroke: var(--color-gold, #cea26e);
+  transition: stroke-dashoffset 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gaugeText {
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff;
+  letter-spacing: -0.02em;
+}
+
+/* Card Body */
+.body {
+  padding: 16px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.nameRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.titleCol {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text, #ffffff);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.location {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--color-text-muted, #94a3b8);
+}
+
+.locIcon {
+  color: var(--color-gold, #cea26e);
+  flex-shrink: 0;
+}
+
+.locationText {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Kebab Menu */
+.menuWrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.menuBtn {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  color: var(--color-text-muted, #94a3b8);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm, 6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast, 0.15s ease);
+}
+
+.menuBtn:hover {
+  color: #fff;
+  background: rgba(206, 162, 110, 0.15);
+  border-color: rgba(206, 162, 110, 0.4);
+}
+
+.dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 195px;
+  border-radius: var(--radius-md, 10px);
+  padding: 6px;
+  z-index: 100;
+  background: #14171f;
+  border: 1px solid rgba(206, 162, 110, 0.25);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.8);
+}
+
+[dir='rtl'] .dropdown {
+  right: auto;
+  left: 0;
+}
+
+.menuItem {
+  width: 100%;
+  background: none;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm, 6px);
+  font-size: 13px;
+  color: var(--color-text, #ffffff);
+  text-align: start;
+  transition: background var(--transition-fast, 0.15s ease);
+}
+
+.menuItem:hover {
+  background: rgba(206, 162, 110, 0.12);
+  color: var(--color-gold, #cea26e);
+}
+
+.menuItemDanger {
+  color: var(--color-danger, #ef4444);
+}
+
+.menuItemDanger:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+}
+
+.menuDivider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 4px 0;
+}
+
+/* Specs Pills */
+.specPills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm, 6px);
+  font-size: 12px;
+  color: var(--color-text-muted, #cbd5e1);
+}
+
+.pillIcon {
+  color: var(--color-gold, #cea26e);
+}
+
+.pillGold {
+  background: rgba(206, 162, 110, 0.08);
+  border-color: rgba(206, 162, 110, 0.25);
+}
+
+.budgetAmount {
+  font-weight: 700;
+  color: var(--color-gold, #cea26e);
+  font-size: 12.5px;
+}
+
+/* Progress bar line */
+.progressBarWrapper {
+  width: 100%;
+  padding-top: 2px;
+}
+
+.progressTrack {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: linear-gradient(90deg, #cea26e 0%, #ecd2a6 100%);
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+
+/* Footer Row */
+.footerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.dates {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--color-text-muted, #94a3b8);
+}
+
+.dateIcon {
+  color: var(--color-text-muted, #64748b);
+}
+
+.quickViewBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm, 6px);
+  background: rgba(206, 162, 110, 0.1);
+  border: 1px solid rgba(206, 162, 110, 0.3);
+  color: var(--color-gold, #cea26e);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast, 0.15s ease);
+}
+
+.quickViewBtn:hover {
+  background: rgba(206, 162, 110, 0.22);
+  border-color: var(--color-gold, #cea26e);
+  color: #fff;
+  transform: translateX(2px);
+}
+
+[dir='rtl'] .quickViewBtn:hover {
+  transform: translateX(-2px);
+}

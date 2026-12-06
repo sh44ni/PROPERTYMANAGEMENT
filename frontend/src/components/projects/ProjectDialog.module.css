@@ -1,0 +1,325 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 4px 0;
+}
+
+/* ── Section styling ── */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 8px;
+}
+
+.sectionTitle {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text-1);
+}
+
+.sectionSubtitle {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.formatsBadge {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  background: var(--color-surface-2);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+
+.sectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ── Grid Layouts ── */
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cols2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 600px) {
+  .cols2 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.cols3 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 600px) {
+  .cols3 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* ── Textarea ── */
+.textareaLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-2);
+  margin-bottom: 4px;
+}
+
+.textarea {
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-1);
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+  min-height: 80px;
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.textarea:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(206, 162, 110, 0.15);
+}
+
+/* ── Progress Slider ── */
+.sliderWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sliderTrack {
+  height: 6px;
+  background: var(--color-surface-3);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.sliderFill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-primary-dk), var(--color-primary));
+  border-radius: var(--radius-full);
+  transition: width 0.15s ease;
+}
+
+.slider {
+  width: 100%;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+/* ── Cover Image Area ── */
+.coverDropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 24px 16px;
+  background: var(--color-surface-2);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  min-height: 140px;
+}
+
+.coverDropzone:hover {
+  border-color: var(--color-primary);
+  background: rgba(206, 162, 110, 0.04);
+}
+
+.coverPreview {
+  width: 100%;
+  height: 180px;
+  position: relative;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+
+.coverImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.removeCoverBtn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.removeCoverBtn:hover {
+  background: var(--color-danger);
+}
+
+/* ── Project Documents List ── */
+.docList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.docSlot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  gap: 16px;
+  transition: border-color var(--transition-fast);
+}
+
+.docSlot:hover {
+  border-color: rgba(206, 162, 110, 0.4);
+}
+
+.docSlotLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.docSlotTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.docSlotTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-1);
+}
+
+.docSlotTypeBadge {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  background: var(--color-surface-3);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.docSlotEmpty {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.docSlotFiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.fileChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(206, 162, 110, 0.12);
+  border: 1px solid rgba(206, 162, 110, 0.3);
+  color: var(--color-text-1);
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  max-width: 100%;
+}
+
+.fileName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+
+.fileSize {
+  font-size: 10px;
+  color: var(--color-text-muted);
+}
+
+.fileRemoveBtn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  color: var(--color-text-muted);
+  transition: color var(--transition-fast);
+}
+
+.fileRemoveBtn:hover {
+  color: var(--color-danger);
+}
+
+.uploadSlotBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: rgba(206, 162, 110, 0.1);
+  border: 1px solid rgba(206, 162, 110, 0.4);
+  color: var(--color-primary);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.uploadSlotBtn:hover {
+  background: rgba(206, 162, 110, 0.2);
+  border-color: var(--color-primary);
+}
+
+/* ── Footer ── */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  width: 100%;
+}

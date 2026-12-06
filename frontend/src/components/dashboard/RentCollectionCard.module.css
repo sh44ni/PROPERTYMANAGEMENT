@@ -1,0 +1,101 @@
+.card {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: linear-gradient(135deg, rgba(206,162,110,0.12) 0%, rgba(26,26,26,0.95) 60%) !important;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.overdueBadge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  animation: blink 1.5s ease-in-out infinite;
+}
+.amountRow {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.amount {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--color-primary);
+  letter-spacing: -0.5px;
+}
+.totalAmount {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text-1);
+}
+.amountLabel {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+.divider {
+  width: 1px;
+  height: 36px;
+  background: var(--color-border);
+}
+.progressTrack {
+  height: 6px;
+  background: var(--color-surface-3);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.progressFill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-primary-dk));
+  border-radius: 3px;
+  transition: width 0.8s ease-out;
+}
+.pct {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: -8px;
+}
+.statsRow {
+  display: flex;
+  gap: 20px;
+  padding-top: 4px;
+  border-top: 1px solid var(--color-border);
+}
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+.statDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.statValue {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-1);
+}
+.statLabel {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}

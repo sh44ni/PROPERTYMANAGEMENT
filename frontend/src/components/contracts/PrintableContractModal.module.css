@@ -1,0 +1,244 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(8px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal {
+  background: #e8e4de;
+  color: #1a1a1a;
+  border-radius: 8px;
+  width: 100%;
+  max-width: 900px;
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+.toolbar {
+  background: #1e1e2d;
+  color: #ffffff;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #333;
+}
+
+.toolbarTitle {
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.paperWrapper {
+  overflow-y: auto;
+  padding: 0;
+  background: #e8e4de;
+  flex: 1;
+}
+
+.paper {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 40px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  color: #0f172a;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid #cea26e;
+  padding-bottom: 16px;
+  margin-bottom: 24px;
+}
+
+.logoBox {
+  display: flex;
+  flex-direction: column;
+}
+
+.companyNameEn {
+  font-size: 18px;
+  font-weight: 800;
+  color: #1e293b;
+  letter-spacing: 0.02em;
+}
+
+.companyNameAr {
+  font-size: 14px;
+  font-weight: 700;
+  color: #cea26e;
+}
+
+.contractBadge {
+  text-align: right;
+}
+
+.contractNo {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: 0.05em;
+}
+
+.contractDate {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.docTitleBox {
+  text-align: center;
+  margin-bottom: 24px;
+  padding: 10px;
+  background: #f1f5f9;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+}
+
+.docTitleAr {
+  font-size: 18px;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.docTitleEn {
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.section {
+  margin-bottom: 20px;
+}
+
+.sectionTitle {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+  background: #f8fafc;
+  padding: 6px 12px;
+  border-left: 3px solid #cea26e;
+  margin-bottom: 10px;
+  text-transform: uppercase;
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px 16px;
+}
+
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px 16px;
+}
+
+.grid4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px 16px;
+}
+
+.fieldItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fieldLabel {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.fieldVal {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.table th {
+  background: #f1f5f9;
+  color: #334155;
+  font-weight: 700;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  text-align: left;
+}
+
+.table td {
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+}
+
+.signatures {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 30px;
+  margin-top: 36px;
+  padding-top: 20px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.sigBox {
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 16px;
+  text-align: center;
+  background: #f8fafc;
+}
+
+.sigTitle {
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 40px;
+}
+
+.sigLine {
+  border-top: 1px solid #94a3b8;
+  padding-top: 6px;
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 600;
+}
+
+/* Print handled via popup window — the main page just needs the toolbar hidden */
+@media print {
+  .overlay, .modal, .toolbar {
+    display: none !important;
+  }
+}

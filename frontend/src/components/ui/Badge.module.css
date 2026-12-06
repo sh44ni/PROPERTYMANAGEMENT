@@ -1,0 +1,31 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-full);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.badge-sm { font-size: 10px; padding: 2px 6px; }
+.badge-md { font-size: 12px; padding: 3px 8px; }
+
+.badge-success { background: var(--color-success-bg); color: var(--color-success); }
+.badge-warning { background: var(--color-warning-bg); color: var(--color-warning); }
+.badge-danger  { background: var(--color-danger-bg);  color: var(--color-danger); }
+.badge-info    { background: var(--color-info-bg);    color: var(--color-info); }
+.badge-neutral { background: rgba(255,255,255,0.08);  color: var(--color-text-2); }
+.badge-gold    { background: rgba(206,162,110,0.15);  color: var(--color-primary); }
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: blink 1.5s ease-in-out infinite;
+}
+.dot-success { background: var(--color-success); }
+.dot-warning { background: var(--color-warning); }
+.dot-danger  { background: var(--color-danger); }
+.dot-info    { background: var(--color-info); }
+.dot-neutral { background: var(--color-text-2); }
+.dot-gold    { background: var(--color-primary); }
