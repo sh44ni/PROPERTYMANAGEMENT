@@ -111,15 +111,17 @@ function SaleContractDialogContent({
 
   // Section 4: Property Details
   const [propertyWilaya, setPropertyWilaya] = useState(contract?.propertyWilaya || 'Bawshar');
-  const [propertyGovernorate, setPropertyGovernorate] = useState(contract?.propertyGovernorate || 'Muscat');
-  const [propertyPhase, setPropertyPhase] = useState(contract?.propertyPhase || 'Phase 1');
+  const [propertyGovernorate, setPropertyGovernorate] = useState(
+    contract ? (contract.propertyGovernorate || '') : 'Muscat'
+  );
+  const [propertyPhase, setPropertyPhase] = useState(contract?.propertyPhase || '');
   const [propertyLandNumber, setPropertyLandNumber] = useState(contract?.propertyLandNumber || '');
   const [propertyArea, setPropertyArea] = useState(contract?.propertyArea || '');
   const [propertyBuiltUpArea, setPropertyBuiltUpArea] = useState(contract?.propertyBuiltUpArea || '');
   const [propertyDistrictNumber, setPropertyDistrictNumber] = useState(contract?.propertyDistrictNumber || '');
-  const [propertyStreetNumber] = useState(contract?.propertyStreetNumber || '');
-  const [propertyLocation] = useState(contract?.propertyLocation || '');
-  const [propertyMapNumber] = useState(contract?.propertyMapNumber || '');
+  const [propertyStreetNumber, setPropertyStreetNumber] = useState(contract?.propertyStreetNumber || '');
+  const [propertyLocation, setPropertyLocation] = useState(contract?.propertyLocation || '');
+  const [propertyMapNumber, setPropertyMapNumber] = useState(contract?.propertyMapNumber || '');
 
   // Section 5: Financial Terms & Auto Arabic Words
   const [totalPrice, setTotalPrice] = useState(contract?.totalPrice ? String(contract.totalPrice) : '');
@@ -723,14 +725,14 @@ function SaleContractDialogContent({
             </div>
 
             <div className={styles.field}>
-              <label className={styles.label}>{isAr ? 'المرحلة / المخطط' : 'Phase / Scheme'}</label>
-              <Input value={propertyPhase} onChange={setPropertyPhase} placeholder={isAr ? 'المرحلة 1' : 'Phase 1'} />
+              <label className={styles.label}>{isAr ? 'المنطقة / الموقع' : 'Area / Location'}</label>
+              <Input value={propertyLocation} onChange={setPropertyLocation} placeholder={isAr ? 'الموالح الجنوبية' : 'e.g. Al Mawaleh South'} />
             </div>
           </div>
 
           <div className={`${styles.row} ${styles.row4}`}>
             <div className={styles.field}>
-              <label className={styles.label}>{isAr ? 'رقم القطعة' : 'Land #'}</label>
+              <label className={styles.label}>{isAr ? 'رقم الأرض / القطعة' : 'Land #'}</label>
               <Input value={propertyLandNumber} onChange={setPropertyLandNumber} placeholder="504" />
             </div>
 
@@ -745,8 +747,25 @@ function SaleContractDialogContent({
             </div>
 
             <div className={styles.field}>
-              <label className={styles.label}>{isAr ? 'الحي / رقم الشارع' : 'District / Street #'}</label>
-              <Input value={propertyDistrictNumber} onChange={setPropertyDistrictNumber} placeholder="12" />
+              <label className={styles.label}>{isAr ? 'رقم الحي' : 'District #'}</label>
+              <Input value={propertyDistrictNumber} onChange={setPropertyDistrictNumber} placeholder="321" />
+            </div>
+          </div>
+
+          <div className={`${styles.row} ${styles.row3}`}>
+            <div className={styles.field}>
+              <label className={styles.label}>{isAr ? 'رقم السكة / الشارع' : 'Street / Way #'}</label>
+              <Input value={propertyStreetNumber} onChange={setPropertyStreetNumber} placeholder="12" />
+            </div>
+
+            <div className={styles.field}>
+              <label className={styles.label}>{isAr ? 'رقم المخطط' : 'Plot / Plan #'}</label>
+              <Input value={propertyMapNumber} onChange={setPropertyMapNumber} placeholder="104" />
+            </div>
+
+            <div className={styles.field}>
+              <label className={styles.label}>{isAr ? 'المرحلة' : 'Phase'}</label>
+              <Input value={propertyPhase} onChange={setPropertyPhase} placeholder={isAr ? 'المرحلة 1' : 'Phase 1'} />
             </div>
           </div>
         </div>

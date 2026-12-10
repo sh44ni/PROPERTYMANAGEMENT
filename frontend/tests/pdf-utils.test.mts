@@ -68,6 +68,12 @@ test('buildSaleHTML escapes XSS payloads in single-page and multi-page (>3 insta
     propertyGovernorate: `Gov ${xss}`,
     propertyLocation: `Loc ${xss}`,
     propertyPhase: `Phase ${xss}`,
+    propertyLandNumber: '2722',
+    propertyArea: '300',
+    propertyBuiltUpArea: '413',
+    propertyDistrictNumber: '321',
+    propertyStreetNumber: `12 ${xss}`,
+    propertyMapNumber: `104 ${xss}`,
     totalPrice: 120000,
     totalPriceWords: `Words ${xss}`,
     depositAmount: 20000,
@@ -86,6 +92,12 @@ test('buildSaleHTML escapes XSS payloads in single-page and multi-page (>3 insta
   const singlePage = buildSaleHTML(baseSale);
   assert.ok(!singlePage.includes(xss));
   assert.ok(singlePage.includes('&lt;script&gt;alert(&quot;sale&quot;)&lt;/script&gt;'));
+  assert.ok(!singlePage.includes('.........................'));
+  assert.ok(!singlePage.includes('منطقة ........'));
+  assert.ok(singlePage.includes('2722'));
+  assert.ok(singlePage.includes('321'));
+  assert.ok(singlePage.includes('12 &lt;script&gt;alert(&quot;sale&quot;)&lt;/script&gt;'));
+  assert.ok(singlePage.includes('104 &lt;script&gt;alert(&quot;sale&quot;)&lt;/script&gt;'));
 
   const multiSale: SaleContract = {
     ...baseSale,
@@ -99,6 +111,10 @@ test('buildSaleHTML escapes XSS payloads in single-page and multi-page (>3 insta
   };
   const multiPage = buildSaleHTML(multiSale);
   assert.ok(!multiPage.includes(xss));
+  assert.ok(!multiPage.includes('.........................'));
+  assert.ok(!multiPage.includes('منطقة ........'));
+  assert.ok(multiPage.includes('12 &lt;script&gt;alert(&quot;sale&quot;)&lt;/script&gt;'));
+  assert.ok(multiPage.includes('104 &lt;script&gt;alert(&quot;sale&quot;)&lt;/script&gt;'));
   assert.ok(multiPage.includes('جدول المدفوعات والأقساط'));
   assert.ok(multiPage.includes('(الصفحة 1 من 2)'));
 });
